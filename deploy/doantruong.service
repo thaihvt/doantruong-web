@@ -1,0 +1,23 @@
+# /etc/systemd/system/doantruong.service
+[Unit]
+Description=Website Doan truong (Next.js)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=doantruong
+Group=doantruong
+WorkingDirectory=/opt/doantruong/.next/standalone
+EnvironmentFile=/opt/doantruong/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+# Bảo mật cơ bản
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/doantruong
+
+[Install]
+WantedBy=multi-user.target

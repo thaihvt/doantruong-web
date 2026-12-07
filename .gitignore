@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# dữ liệu tải lên và bản sao lưu
+/uploads/
+/backups/
+*.sql
+!/drizzle/*.sql
+!.env.example

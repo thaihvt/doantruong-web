@@ -1,0 +1,96 @@
+import { asc } from "drizzle-orm";
+import { db, schema } from "@/db";
+import ActionForm, { InlineAction, SubmitButton } from "@/components/ActionForm";
+import { PageHeader } from "@/components/ui";
+import { deleteGiftedAction, promoteClassesAction, saveClassAction, saveGiftedAction } from "@/app/actions/admin";
+import { requireAdmin } from "@/lib/auth";
+import { classList, groupByGrade } from "@/lib/queries";
+
+export const metadata = { title: "Quản lý lớp" };
+
+export default async function ClassesPage() {
+  await requireAdmin();
+  const [classes, gifted] = await Promise.all([classList(false), db.select().from(schema.giftedClasses).orderBy(asc(schema.giftedClasses.name))]);
+  const giftedOptions = gifted.map((g) => <option key={g.id} value={g.id}>{g.name}</option>);
+  const active = classes.filter((c) => c.isActive);
+  const inactive = classes.filter((c) => !c.isActive);
+  return (
+    <>
+      <PageHeader title="Lớp và hệ chuyên" sub={`${active.length} lớp đang hoạt động`}>
+        <InlineAction action={promoteClassesAction} className="btn-outline" confirm="Lên lớp cho toàn trường? Khối 12 hiện tại sẽ ngừng hoạt động, khối 10 → 11, 11 → 12. Tài khoản Sao đỏ, Lớp trưởng chuyển theo lớp.">
+          Lên lớp cuối năm
+        </InlineAction>
+      </PageHeader>
+      <div className="container-x grid gap-6 py-8 xl:grid-cols-[1fr_340px]">
+        <div className="space-y-6">
+          {groupByGrade(active).map(([grade, list]) => (
+            <section key={grade} className="card card-pad">
+              <h2 className="mb-4 font-bold">Khối {grade}</h2>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {list.map((c) => (
+                  <details key={c.id} className="rounded-xl border border-slate-200 p-3 open:shadow-md">
+                    <summary className="flex cursor-pointer list-none items-center justify-between">
+                      <span className="font-semibold">{c.name}</span><span className="badge-gray">{c.identifier}</span>
+                    </summary>
+                    <ActionForm action={saveClassAction} className="mt-3 space-y-2">
+                      <input type="hidden" name="id" value={c.id} />
+                      <div className="grid grid-cols-2 gap-2">
+                        <select name="grade" defaultValue={c.grade} className="input-sm">{[10, 11, 12].map((g) => <option key={g}>{g}</option>)}</select>
+                        <select name="giftedClassId" defaultValue={c.giftedClassId} className="input-sm">{giftedOptions}</select>
+                      </div>
+                      <input name="identifier" defaultValue={c.identifier} className="input-sm" placeholder="Định danh" />
+                      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="isActive" value="off" /> Ngừng hoạt động</label>
+                      <SubmitButton className="btn-primary btn-sm w-full">Lưu</SubmitButton>
+                    </ActionForm>
+                  </details>
+                ))}
+              </div>
+            </section>
+          ))}
+          {inactive.length > 0 && (
+            <details className="card card-pad">
+              <summary className="cursor-pointer font-semibold text-slate-600">Lớp đã ngừng hoạt động ({inactive.length})</summary>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {inactive.map((c) => (
+                  <ActionForm key={c.id} action={saveClassAction} className="inline">
+                    <input type="hidden" name="id" value={c.id} /><input type="hidden" name="grade" value={c.grade} />
+                    <input type="hidden" name="giftedClassId" value={c.giftedClassId} /><input type="hidden" name="identifier" value={c.identifier} />
+                    <SubmitButton className="btn-outline btn-sm">{c.name} ({c.identifier}) · Kích hoạt lại</SubmitButton>
+                  </ActionForm>
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+        <aside className="space-y-6">
+          <div className="card card-pad">
+            <h2 className="text-lg font-bold">Thêm lớp</h2>
+            <ActionForm action={saveClassAction} className="mt-4 space-y-3" resetOnSuccess>
+              <div className="grid grid-cols-2 gap-2">
+                <div><label className="label">Khối</label><select name="grade" className="input">{[10, 11, 12].map((g) => <option key={g}>{g}</option>)}</select></div>
+                <div><label className="label">Hệ chuyên</label><select name="giftedClassId" className="input">{giftedOptions}</select></div>
+              </div>
+              <div><label className="label">Định danh (dùng trong file TKB)</label><input name="identifier" className="input" placeholder="VD: 10T" required /></div>
+              <SubmitButton className="btn-primary w-full">Thêm lớp</SubmitButton>
+            </ActionForm>
+          </div>
+          <div className="card card-pad">
+            <h2 className="text-lg font-bold">Hệ chuyên</h2>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {gifted.map((g) => (
+                <li key={g.id} className="flex items-center gap-1 rounded-lg bg-slate-100 py-1 pl-3 pr-1 text-sm">
+                  {g.name}
+                  <InlineAction action={deleteGiftedAction} fields={{ id: g.id }} className="rounded px-1.5 text-slate-400 hover:bg-red-100 hover:text-red-600" confirm={`Xóa hệ chuyên ${g.name}?`}>×</InlineAction>
+                </li>
+              ))}
+            </ul>
+            <ActionForm action={saveGiftedAction} className="mt-4 flex gap-2" resetOnSuccess>
+              <input name="name" className="input-sm" placeholder="Tên hệ chuyên mới" required />
+              <SubmitButton className="btn-primary btn-sm">Thêm</SubmitButton>
+            </ActionForm>
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}

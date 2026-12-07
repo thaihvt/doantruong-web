@@ -1,26 +1,88 @@
 @import "tailwindcss";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+@import "@fontsource/be-vietnam-pro/800.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  /* Xanh Đoàn + đỏ cờ */
+  --color-brand-50: #eef5ff;
+  --color-brand-100: #d9e8ff;
+  --color-brand-200: #bcd7ff;
+  --color-brand-300: #8ebdff;
+  --color-brand-400: #5998ff;
+  --color-brand-500: #3373fa;
+  --color-brand-600: #1d55ef;
+  --color-brand-700: #1541d6;
+  --color-brand-800: #1836ad;
+  --color-brand-900: #1a3388;
+  --color-brand-950: #142153;
+  --color-flag-500: #e11d2e;
+  --color-flag-600: #c8102e;
+  --color-gold-400: #fbbf24;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-slate-50 text-slate-800 antialiased; }
+  h1, h2, h3 { @apply text-slate-900 tracking-tight; }
+  ::selection { @apply bg-brand-200; }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+@utility container-x { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
+@utility card { @apply rounded-2xl border border-slate-200/80 bg-white shadow-sm; }
+@utility card-pad { @apply p-5 sm:p-6; }
+@utility page-title { @apply text-2xl font-bold sm:text-3xl; }
+@utility page-sub { @apply mt-1 text-slate-500; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition
+    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60; }
+@utility btn-primary { @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700; }
+@utility btn-danger { @apply btn bg-flag-600 text-white hover:bg-flag-500; }
+@utility btn-ghost { @apply btn text-slate-700 hover:bg-slate-100; }
+@utility btn-outline { @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
+@utility btn-sm { @apply px-3 py-1.5 text-xs rounded-lg; }
+@utility label { @apply mb-1.5 block text-sm font-medium text-slate-700; }
+@utility input { @apply block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-xs
+    placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100 disabled:bg-slate-100; }
+@utility input-sm { @apply input py-1.5 px-2.5 rounded-lg; }
+@utility table-wrap { @apply overflow-x-auto rounded-2xl border border-slate-200 bg-white; }
+@utility data-table { @apply w-full text-left text-sm; }
+@utility badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+@utility badge-blue { @apply badge bg-brand-50 text-brand-700 ring-1 ring-brand-200; }
+@utility badge-green { @apply badge bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200; }
+@utility badge-red { @apply badge bg-red-50 text-red-700 ring-1 ring-red-200; }
+@utility badge-amber { @apply badge bg-amber-50 text-amber-800 ring-1 ring-amber-200; }
+@utility badge-gray { @apply badge bg-slate-100 text-slate-600 ring-1 ring-slate-200; }
+@utility alert { @apply rounded-xl px-4 py-3 text-sm; }
+@utility alert-error { @apply alert bg-red-50 text-red-800 ring-1 ring-red-200; }
+@utility alert-success { @apply alert bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200; }
+@utility alert-info { @apply alert bg-brand-50 text-brand-800 ring-1 ring-brand-200; }
+@utility prose-post { @apply text-[17px] leading-8 text-slate-700; }
+@utility tiptap { @apply min-h-[320px] outline-none; }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+
+
+
+  .data-table thead th { @apply sticky top-0 bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 whitespace-nowrap; }
+  .data-table tbody td { @apply border-t border-slate-100 px-4 py-3 align-top; }
+  .data-table tbody tr:hover { @apply bg-brand-50/40; }
+
+
+
+  /* Nội dung bài viết */
+  .prose-post h2 { @apply mt-8 mb-3 text-2xl font-bold; }
+  .prose-post h3 { @apply mt-6 mb-2 text-xl font-bold; }
+  .prose-post p { @apply my-4; }
+  .prose-post a { @apply text-brand-700 underline underline-offset-2; }
+  .prose-post img { @apply my-6 mx-auto rounded-xl; }
+  .prose-post ul { @apply my-4 list-disc pl-6; }
+  .prose-post ol { @apply my-4 list-decimal pl-6; }
+  .prose-post blockquote { @apply my-6 border-l-4 border-brand-300 bg-brand-50/60 py-2 pl-4 italic; }
+  .prose-post table { @apply my-6 w-full border-collapse text-sm; }
+  .prose-post td, .prose-post th { @apply border border-slate-200 px-3 py-2; }
+
+  .tiptap p.is-editor-empty:first-child::before { content: attr(data-placeholder); @apply pointer-events-none float-left h-0 text-slate-400; }
 }

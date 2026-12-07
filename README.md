@@ -1,36 +1,142 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Website Đoàn trường THPT Chuyên Hoàng Văn Thụ
 
-## Getting Started
+Bản viết lại của hệ thống cũ (Spring Boot + SQL Server) bằng **Next.js 16 (React, TypeScript) + Tailwind CSS + PostgreSQL**.
+Chạy được trên Ubuntu với nginx + systemd, hoặc bằng Docker.
 
-First, run the development server:
+## Chức năng
+
+| Khu vực | Đường dẫn | Ai dùng |
+|---|---|---|
+| Trang chủ, tin tức | `/`, `/bai-viet` | Mọi người |
+| Thời khoá biểu theo lớp / giáo viên | `/thoi-khoa-bieu`, `/thoi-khoa-bieu/giao-vien` | Mọi người |
+| Xếp hạng thi đua tuần / tháng / học kỳ / năm (xuất Excel) | `/xep-hang` | Mọi người |
+| Nội quy, danh sách vi phạm (xuất Excel), phân công Sao đỏ | `/noi-quy`, `/vi-pham`, `/phan-cong` | Mọi người |
+| Chấm điểm nề nếp | `/cham-diem` | Sao đỏ, Nhóm tổng hợp, Admin |
+| Yêu cầu sửa vi phạm (gửi / duyệt) | `/yeu-cau` | Lớp trưởng gửi, Nhóm tổng hợp & Admin duyệt |
+| Tài khoản cá nhân, đổi mật khẩu | `/tai-khoan` | Người đã đăng nhập |
+| Quản lý tài khoản, giáo viên, lớp, năm học, nội quy, thời gian chấm | `/quan-ly/...` | Admin |
+| Nhập TKB từ Excel (có file mẫu) | `/quan-ly/thoi-khoa-bieu` | Admin, Quản lý TKB |
+| Tổng hợp điểm, chốt xếp hạng | `/quan-ly/xep-hang` | Admin, Nhóm tổng hợp |
+| Tự động phân công Sao đỏ | `/quan-ly/phan-cong` | Admin, Nhóm tổng hợp |
+| Soạn / duyệt / ghim bài viết (có ảnh) | `/quan-ly/bai-viet` | Admin, Chủ nhiệm CLB (cần duyệt) |
+
+Quy tắc giữ nguyên như hệ thống cũ: điểm tuần = tổng điểm tối đa các loại nề nếp − Σ(số lần × điểm trừ) + học tập (tối đa 20) + phong trào (0,2) + lao động (0,2); tháng / học kỳ / năm là tổng điểm các kỳ con. Sao đỏ không chấm khối mình, không lặp phân công cũ, không chấm chéo. Mật khẩu cũ (BCrypt) vẫn dùng được sau khi chuyển dữ liệu.
+
+## Cài đặt trên Ubuntu (nginx + systemd) — khuyến nghị
+
+Ví dụ cho Ubuntu 22.04/24.04, mã nguồn đặt tại `/opt/doantruong`.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# 1. Cài Node.js 22, PostgreSQL, nginx
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs postgresql nginx certbot python3-certbot-nginx
+
+# 2. Tạo CSDL
+sudo -u postgres psql -c "CREATE USER doantruong WITH PASSWORD 'MAT_KHAU_CSDL';"
+sudo -u postgres psql -c "CREATE DATABASE doantruong OWNER doantruong;"
+
+# 3. Người dùng hệ thống + thư mục ảnh
+sudo useradd -r -s /usr/sbin/nologin doantruong
+sudo mkdir -p /var/lib/doantruong/uploads
+sudo chown -R doantruong:doantruong /var/lib/doantruong
+
+# 4. Chép mã nguồn vào /opt/doantruong rồi cấu hình
+cd /opt/doantruong
+cp .env.example .env
+nano .env        # sửa DATABASE_URL, SESSION_SECRET (openssl rand -base64 48), UPLOAD_DIR...
+
+# 5. Build, tạo bảng, tạo admin
+bash scripts/build.sh
+node scripts/migrate.mjs
+node scripts/create-admin.mjs admin 'MatKhauManh123'
+sudo chown -R doantruong:doantruong /opt/doantruong
+
+# 6. Chạy nền bằng systemd
+sudo cp deploy/doantruong.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now doantruong
+sudo systemctl status doantruong          # xem log: journalctl -u doantruong -f
+
+# 7. nginx + HTTPS
+sudo cp deploy/nginx.conf /etc/nginx/sites-available/doantruong
+sudo ln -s /etc/nginx/sites-available/doantruong /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d doan.thptchuyenhoangvanthu.edu.vn
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Nếu tên miền khác, sửa `server_name` trong `deploy/nginx.conf`. Khi chưa có HTTPS, đặt `COOKIE_SECURE=false` trong `.env`, nếu không sẽ không đăng nhập được.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Cập nhật phiên bản mới
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+cd /opt/doantruong
+# chép mã mới đè lên (giữ nguyên .env)
+bash scripts/build.sh && node scripts/migrate.mjs
+sudo systemctl restart doantruong
+```
 
-## Learn More
+## Chuyển dữ liệu từ hệ thống cũ
 
-To learn more about Next.js, take a look at the following resources:
+Dùng file sao lưu SQL Server dạng script (ví dụ `HVTSchoolDB2021-v4.sql`, mã hoá UTF-16 như file xuất từ SSMS):
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+node scripts/migrate.mjs
+node scripts/import-legacy.mjs /duong/dan/HVTSchoolDB2021-v4.sql          # CSDL phải đang trống
+node scripts/import-legacy.mjs /duong/dan/HVTSchoolDB2021-v4.sql --force  # xoá dữ liệu hiện có rồi nhập lại
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Script chuyển: khối chuyên, lớp, tài khoản (giữ mật khẩu cũ), giáo viên, năm học / học kỳ / tháng / tuần, xếp hạng, nội quy, vi phạm, thời gian chấm, phân công Sao đỏ, thời khoá biểu, bài viết. Ảnh bài viết cũ (nếu có) cần chép thủ công vào `UPLOAD_DIR`.
 
-## Deploy on Vercel
+## Chạy bằng Docker (cách thay thế)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+cp .env.example .env    # đặt POSTGRES_PASSWORD, SESSION_SECRET
+docker compose up -d --build
+docker compose exec app node scripts/create-admin.mjs admin 'MatKhauManh123'
+# nhập dữ liệu cũ:
+docker compose cp HVTSchoolDB2021-v4.sql app:/tmp/old.sql
+docker compose exec app node scripts/import-legacy.mjs /tmp/old.sql
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Ứng dụng nghe ở `127.0.0.1:3000`. Vẫn dùng `deploy/nginx.conf` để làm HTTPS, nhưng **xoá hai khối** `location /_next/static/` và `location /uploads/` (ứng dụng trong container tự phục vụ các file này). Bảng được tạo tự động khi container khởi động.
+
+Lưu ý: `NEXT_PUBLIC_SITE_NAME` và `NEXT_PUBLIC_SITE_SHORT` được gắn vào lúc build; đổi giá trị thì phải build lại.
+
+## Sao lưu
+
+`deploy/backup.sh` sao lưu CSDL (`pg_dump`) và thư mục ảnh vào `/var/backups/doantruong`, giữ 14 bản. Đặt lịch hằng đêm:
+
+```bash
+sudo crontab -e
+30 2 * * * /opt/doantruong/deploy/backup.sh
+```
+
+Khôi phục CSDL: `sudo -u postgres pg_restore -c -d doantruong db_XXXX.dump`.
+
+## Phát triển trên máy cá nhân
+
+```bash
+npm install
+cp .env.example .env    # trỏ DATABASE_URL tới PostgreSQL cục bộ, COOKIE_SECURE=false
+node scripts/migrate.mjs
+node scripts/create-admin.mjs admin admin123
+npm run dev             # http://localhost:3000
+```
+
+Thay đổi cấu trúc bảng: sửa `src/db/schema.ts` rồi chạy `npx drizzle-kit generate` để tạo migration mới trong `drizzle/`.
+
+## Mẫu Excel thời khoá biểu
+
+Tải file mẫu tại trang **Quản lý → Thời khoá biểu**. Gồm 2 sheet `TKB Sang` (30 dòng: thứ 2–7 × 5 tiết) và `TKB Chiều` (24 dòng, phân tuần chẵn/lẻ); dòng 5 là tên lớp, bắt đầu từ cột D; mỗi ô ghi `Môn-MãGV` (ví dụ `Toán-GV012`) — giống định dạng của hệ thống cũ.
+
+## Cấu trúc thư mục
+
+```
+src/app/          các trang (App Router) và server actions
+src/lib/          xác thực, ngày giờ, truy vấn, nghiệp vụ (chấm điểm, xếp hạng, phân công, TKB)
+src/components/   giao diện dùng chung
+src/db/schema.ts  cấu trúc CSDL (Drizzle ORM)
+drizzle/          migration SQL
+scripts/          build, migrate, nhập dữ liệu cũ, tạo admin
+deploy/           cấu hình nginx, systemd, sao lưu
+```
