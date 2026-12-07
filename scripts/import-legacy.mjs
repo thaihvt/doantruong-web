@@ -120,8 +120,17 @@ try {
   const uid = new Map(users.map((u) => [u.username.toLowerCase(), u.id]));
   c.users = await insert("users", ["id", "username", "password_hash", "role", "class_id", "full_name", "phone", "email", "is_active"], users);
 
-  c.teachers = await insert("teachers", ["id", "identifier", "full_name", "phone", "email", "is_active"],
-    rows("TEACHERS").map((r) => ({ id: r.TEACHER_ID, identifier: r.TEACHER_IDENTIFIER, full_name: s(r.FULL_NAME), phone: s(r.PHONE), email: s(r.EMAIL), is_active: r.STATUS !== 1 })));
+  // Mã giáo viên phải duy nhất: nếu dữ liệu cũ bị trùng, giữ nguyên mã cho bản đang dùng, đổi tên bản ngừng dùng thành "Mã (cũ)".
+  const teacherRows = rows("TEACHERS").map((r) => ({ id: r.TEACHER_ID, identifier: s(r.TEACHER_IDENTIFIER), full_name: s(r.FULL_NAME), phone: s(r.PHONE), email: s(r.EMAIL), is_active: r.STATUS !== 1 }));
+  teacherRows.sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.id - b.id);
+  const usedCodes = new Set();
+  for (const t of teacherRows) {
+    let code = t.identifier, n = 1;
+    while (usedCodes.has(code.toLowerCase())) { code = `${t.identifier} (cũ${n > 1 ? " " + n : ""})`; n++; }
+    if (code !== t.identifier) console.warn(`Mã giáo viên trùng: "${t.identifier}" (id ${t.id}) đổi thành "${code}"`);
+    t.identifier = code; usedCodes.add(code.toLowerCase());
+  }
+  c.teachers = await insert("teachers", ["id", "identifier", "full_name", "phone", "email", "is_active"], teacherRows);
 
   c.years = await insert("school_years", ["id", "from_year", "to_year", "from_date", "to_date", "history", "ranked_at"],
     rows("SCHOOL_YEARS").filter((r) => r.YEAR_ID !== 0).map((r) => ({
