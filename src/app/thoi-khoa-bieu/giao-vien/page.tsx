@@ -1,6 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import TimetableGrid from "@/components/TimetableGrid";
+import SearchSelect from "@/components/SearchSelect";
 import { AutoSubmitSelect, Empty, PageHeader, Tabs } from "@/components/ui";
 import { fmtDate, isValidDate } from "@/lib/dates";
 import { classNameMap, toInt } from "@/lib/queries";
@@ -31,10 +32,9 @@ export default async function TeacherTimetable(props: PageProps<"/thoi-khoa-bieu
         <form className="card card-pad mb-6 flex flex-wrap items-end gap-4">
           <div className="min-w-64 flex-1">
             <label className="label">Giáo viên</label>
-            <AutoSubmitSelect name="gv" defaultValue={teacher?.id ?? ""} className="input">
-              <option value="">— Chọn giáo viên —</option>
-              {teachers.map((t) => <option key={t.id} value={t.id}>{t.fullName ? `${t.fullName} (${t.identifier})` : t.identifier}</option>)}
-            </AutoSubmitSelect>
+            <SearchSelect key={teacher?.id ?? 0} name="gv" defaultValue={teacher ? String(teacher.id) : ""} placeholder="Gõ tên giáo viên, có dấu hoặc không dấu…"
+              emptyText="Không tìm thấy giáo viên phù hợp."
+              options={teachers.map((t) => ({ value: String(t.id), label: t.fullName || t.identifier, hint: t.fullName ? t.identifier : undefined }))} />
           </div>
           <div>
             <label className="label">Ngày áp dụng</label>
