@@ -15,7 +15,7 @@
     }
   },
   "postCreateCommand": "bash .devcontainer/setup.sh",
-  "postAttachCommand": "bash -c 'set -a; . ./.env; set +a; npx next dev -H 0.0.0.0 -p 3000'",
+  "postAttachCommand": "npx next dev -H 0.0.0.0 -p 3000",
   "customizations": {
     "vscode": {
       "extensions": [

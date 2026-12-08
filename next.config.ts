@@ -1,5 +1,12 @@
 import type { NextConfig } from "next";
 
+// Tên miền được phép gọi Server Actions khi web chạy sau proxy (Codespaces, ...)
+const allowedOrigins = (process.env.SERVER_ACTIONS_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+if (process.env.CODESPACE_NAME) {
+  const domain = process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN ?? "app.github.dev";
+  allowedOrigins.push(`${process.env.CODESPACE_NAME}-3000.${domain}`, `*.${domain}`);
+}
+
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
@@ -8,7 +15,7 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: "10mb",
       // Cho phép khi chạy sau proxy có tên miền khác (ví dụ GitHub Codespaces: "*.app.github.dev")
-      allowedOrigins: process.env.SERVER_ACTIONS_ALLOWED_ORIGINS?.split(",").map((s) => s.trim()).filter(Boolean),
+      allowedOrigins,
     },
   },
   async headers() {

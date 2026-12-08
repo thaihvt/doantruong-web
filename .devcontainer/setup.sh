@@ -5,7 +5,8 @@
 #  - Nếu không: dùng PostgreSQL trong Codespace, tạo admin/admin123 và dữ liệu mẫu.
 set -euo pipefail
 if [ -n "${DOANTRUONG_DATABASE_URL:-}" ]; then
-  DB_URL="$DOANTRUONG_DATABASE_URL"
+  # bỏ khoảng trắng / dấu nháy thừa nếu lỡ dán vào secret
+  DB_URL="$(printf '%s' "$DOANTRUONG_DATABASE_URL" | tr -d '\r\n' | sed -e 's/^[[:space:]"'"'"']*//' -e 's/[[:space:]"'"'"']*$//')"
 else
   # Cài PostgreSQL ngay trong Codespace để chạy với dữ liệu mẫu
   sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql >/dev/null
@@ -16,8 +17,8 @@ else
 fi
 if [ ! -f .env ]; then
   cat > .env <<ENV
-DATABASE_URL=${DB_URL}
-SESSION_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+DATABASE_URL="${DB_URL}"
+SESSION_SECRET="$(openssl rand -hex 32)"
 COOKIE_SECURE=false
 UPLOAD_DIR=./uploads
 ENV
