@@ -28,6 +28,8 @@ Quy tắc giữ nguyên như hệ thống cũ: điểm tuần = tổng điểm t
 2. Đợi khoảng 3–5 phút để máy ảo cài đặt (lần đầu). Khi xong, trang web tự mở ở tab mới; nếu không, mở tab **PORTS** phía dưới và bấm biểu tượng quả địa cầu ở cổng 3000.
 3. Đăng nhập: **admin** / **admin123**. Dữ liệu là dữ liệu mẫu (lớp, nội quy, một bài viết).
 
+**Dùng CSDL trực tuyến (Neon) thay cho dữ liệu mẫu:** vào github.com/settings/codespaces, thêm secret `DOANTRUONG_DATABASE_URL` (chuỗi kết nối Neon), cho phép repo này dùng, rồi tạo Codespace mới. Khi đó Codespace không tạo admin mẫu; đăng nhập bằng tài khoản thật.
+
 Codespace tự tắt sau 30 phút không dùng; mở lại ở github.com/codespaces. Tài khoản GitHub cá nhân được miễn phí 120 giờ-lõi mỗi tháng (khoảng 60 giờ với máy 2 lõi).
 
 ## Cài đặt trên Ubuntu (nginx + systemd) — khuyến nghị

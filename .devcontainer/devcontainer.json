@@ -3,14 +3,33 @@
   "dockerComposeFile": "docker-compose.yml",
   "service": "app",
   "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
-  "forwardPorts": [3000],
+  "forwardPorts": [
+    3000
+  ],
   "portsAttributes": {
-    "3000": { "label": "Website", "onAutoForward": "openBrowser" }
+    "3000": {
+      "label": "Website",
+      "onAutoForward": "openBrowser"
+    }
   },
   "postCreateCommand": "bash .devcontainer/setup.sh",
-  "postAttachCommand": "npm run dev",
+  "postAttachCommand": "bash -c 'set -a; . ./.env; set +a; npm run dev'",
   "customizations": {
-    "vscode": { "extensions": ["dbaeumer.vscode-eslint", "bradlc.vscode-tailwindcss"] },
-    "codespaces": { "openFiles": ["README.md"] }
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "bradlc.vscode-tailwindcss"
+      ]
+    },
+    "codespaces": {
+      "openFiles": [
+        "README.md"
+      ]
+    }
+  },
+  "secrets": {
+    "DOANTRUONG_DATABASE_URL": {
+      "description": "(Tuỳ chọn) Chuỗi kết nối PostgreSQL trực tuyến, ví dụ của Neon. Để trống để dùng dữ liệu mẫu."
+    }
   }
 }
