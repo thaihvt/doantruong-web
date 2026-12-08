@@ -32,6 +32,17 @@ Quy tắc giữ nguyên như hệ thống cũ: điểm tuần = tổng điểm t
 
 Codespace tự tắt sau 30 phút không dùng; mở lại ở github.com/codespaces. Tài khoản GitHub cá nhân được miễn phí 120 giờ-lõi mỗi tháng (khoảng 60 giờ với máy 2 lõi).
 
+## Đưa lên Vercel (miễn phí, có link công khai)
+
+1. Đăng nhập [vercel.com](https://vercel.com) bằng GitHub → **Add New → Project** → chọn repo `doantruong-web` → **Import**.
+2. Mở **Environment Variables**, thêm:
+   - `DATABASE_URL`: chuỗi kết nối Neon (nên dùng bản *pooled*, có chữ `-pooler` trong tên máy).
+   - `SESSION_SECRET`: chuỗi ngẫu nhiên dài (tạo bằng `openssl rand -hex 32`).
+3. Bấm **Deploy**. Xong sẽ có địa chỉ dạng `https://doantruong-web.vercel.app`.
+4. Để tải ảnh bài viết: vào tab **Storage → Create → Blob**, chọn quyền **Public**, kết nối với project (Vercel tự thêm `BLOB_READ_WRITE_TOKEN`), rồi **Redeploy**. Trên Vercel ảnh tối đa 4MB.
+
+`vercel.json` đặt máy chủ ở Singapore (`sin1`) cho gần CSDL Neon.
+
 ## Cài đặt trên Ubuntu (nginx + systemd) — khuyến nghị
 
 Ví dụ cho Ubuntu 22.04/24.04, mã nguồn đặt tại `/opt/doantruong`.
