@@ -1,12 +1,12 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import ActionForm, { InlineAction, SubmitButton } from "@/components/ActionForm";
 import { AutoSubmitSelect, Empty, PageHeader } from "@/components/ui";
 import { cancelRequestAction, createRequestAction, handleRequestAction } from "@/app/actions/emulation";
 import { requireUser } from "@/lib/auth";
 import { REQUEST_STATUS_NAMES, RequestStatus, Role } from "@/lib/constants";
-import { fmtDate, today } from "@/lib/dates";
-import { classNameMap } from "@/lib/queries";
+import { fmtDate, isValidDate, today } from "@/lib/dates";
+import { classList, classNameMap, toInt } from "@/lib/queries";
 
 export const metadata = { title: "Yêu cầu sửa vi phạm" };
 const S = schema;
@@ -20,12 +20,19 @@ export default async function RequestsPage(props: PageProps<"/yeu-cau">) {
   const isAdmin = me.role === Role.ADMIN;
   const status = sp.tt === "all" ? null : sp.tt != null && ["0", "1", "2"].includes(String(sp.tt)) ? Number(sp.tt) : isAdmin ? RequestStatus.PENDING : null;
 
+  // Bộ lọc như web cũ: lớp, ngày vi phạm, người yêu cầu
+  const fClass = isAdmin ? toInt(sp.lop) : null;
+  const fDate = isAdmin && isValidDate(sp.ngay) ? sp.ngay : null;
+  const fBy = isAdmin ? String(sp.nguoi ?? "").trim().slice(0, 50) : "";
+  const classes = isAdmin ? await classList() : [];
   const requests = await db.select({
     q: S.changeRequests, date: S.violationRecords.date, classId: S.violationRecords.classId, description: S.violations.description,
   }).from(S.changeRequests)
     .innerJoin(S.violationRecords, eq(S.changeRequests.recordId, S.violationRecords.id))
     .innerJoin(S.violations, eq(S.violationRecords.violationId, S.violations.id))
-    .where(and(status != null ? eq(S.changeRequests.status, status) : undefined, isAdmin ? undefined : eq(S.changeRequests.createdBy, me.username)))
+    .where(and(status != null ? eq(S.changeRequests.status, status) : undefined, isAdmin ? undefined : eq(S.changeRequests.createdBy, me.username),
+      fClass ? eq(S.violationRecords.classId, fClass) : undefined, fDate ? eq(S.violationRecords.date, fDate) : undefined,
+      fBy ? ilike(S.changeRequests.createdBy, `%${fBy.replace(/[%_\\]/g, "")}%`) : undefined))
     .orderBy(desc(S.changeRequests.id)).limit(200);
 
   const todayRecords = !isAdmin && me.classId
@@ -41,10 +48,21 @@ export default async function RequestsPage(props: PageProps<"/yeu-cau">) {
   return (
     <>
       <PageHeader title="Yêu cầu sửa vi phạm" sub={isAdmin ? "Duyệt các đề nghị thay đổi số lần vi phạm của lớp trưởng" : `Lớp ${me.classId ? names.get(me.classId) : ""}: gửi đề nghị nếu lớp bị ghi lỗi chưa đúng (trong ngày)`}>
-        <form>
-          <AutoSubmitSelect name="tt" defaultValue={status == null ? "all" : String(status)} className="input w-44">
+        <form className="flex flex-wrap items-center gap-2">
+          <AutoSubmitSelect name="tt" defaultValue={status == null ? "all" : String(status)} className="input w-40">
             <option value="all">Tất cả</option><option value="0">Chờ duyệt</option><option value="2">Chấp nhận</option><option value="1">Từ chối</option>
           </AutoSubmitSelect>
+          {isAdmin && (
+            <>
+              <AutoSubmitSelect name="lop" defaultValue={fClass ?? ""} className="input w-36" aria-label="Lớp">
+                <option value="">Mọi lớp</option>
+                {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </AutoSubmitSelect>
+              <input type="date" name="ngay" defaultValue={fDate ?? ""} className="input w-44" aria-label="Ngày vi phạm" />
+              <input name="nguoi" defaultValue={fBy} placeholder="Người yêu cầu" className="input w-44" />
+              <button className="btn-primary">Lọc</button>
+            </>
+          )}
         </form>
       </PageHeader>
       <div className="container-x space-y-8 py-8">

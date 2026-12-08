@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ilike, sql } from "drizzle-orm";
 import { Pin, Plus } from "lucide-react";
 import { db, schema } from "@/db";
 import { InlineAction } from "@/components/ActionForm";
@@ -7,7 +7,7 @@ import { AutoSubmitSelect, Empty, PageHeader } from "@/components/ui";
 import { deletePostAction, pinPostAction, setPostStatusAction } from "@/app/actions/manage";
 import { requireUser } from "@/lib/auth";
 import { POST_STATUS_NAMES, PostStatus, Role } from "@/lib/constants";
-import { fmtDate } from "@/lib/dates";
+import { fmtDate, isValidDate } from "@/lib/dates";
 
 export const metadata = { title: "Quản lý bài viết" };
 const S = schema;
@@ -17,16 +17,29 @@ export default async function ManagePosts(props: PageProps<"/quan-ly/bai-viet">)
   const sp = await props.searchParams;
   const isAdmin = me.role === Role.ADMIN;
   const st = ["0", "1", "2"].includes(String(sp.tt)) ? Number(sp.tt) : null;
+  // Bộ lọc như web cũ: ngày đăng, người viết (thêm tìm theo tiêu đề)
+  const day = isValidDate(sp.ngay) ? sp.ngay : null;
+  const clean = (v: unknown) => String(v ?? "").trim().slice(0, 100).replace(/[%_\\]/g, "");
+  const author = isAdmin ? clean(sp.nguoi) : "";
+  const q = clean(sp.q);
   const posts = await db.select({ p: S.posts, author: S.users.username }).from(S.posts).innerJoin(S.users, eq(S.posts.authorId, S.users.id))
-    .where(and(st != null ? eq(S.posts.status, st) : undefined, isAdmin ? undefined : eq(S.posts.authorId, me.id)))
+    .where(and(st != null ? eq(S.posts.status, st) : undefined, isAdmin ? undefined : eq(S.posts.authorId, me.id),
+      day ? sql`(${S.posts.createdAt} at time zone 'Asia/Ho_Chi_Minh')::date = ${day}` : undefined,
+      author ? ilike(S.users.username, `%${author}%`) : undefined, q ? ilike(S.posts.title, `%${q}%`) : undefined))
     .orderBy(desc(S.posts.createdAt)).limit(200);
   const badge = (s: number) => <span className={s === 0 ? "badge-green" : s === 2 ? "badge-amber" : "badge-gray"}>{POST_STATUS_NAMES[s]}</span>;
   return (
     <>
       <PageHeader title={isAdmin ? "Quản lý bài viết" : "Bài viết của tôi"} sub={isAdmin ? "Duyệt, ghim, ẩn bài viết" : "Bài gửi sẽ được quản trị viên duyệt trước khi đăng"}>
-        <form><AutoSubmitSelect name="tt" defaultValue={st ?? ""} className="input w-40">
-          <option value="">Tất cả</option><option value="2">Chờ duyệt</option><option value="0">Đã đăng</option><option value="1">Đã ẩn</option>
-        </AutoSubmitSelect></form>
+        <form className="flex flex-wrap items-center gap-2">
+          <AutoSubmitSelect name="tt" defaultValue={st ?? ""} className="input w-36">
+            <option value="">Tất cả</option><option value="2">Chờ duyệt</option><option value="0">Đã đăng</option><option value="1">Đã ẩn</option>
+          </AutoSubmitSelect>
+          <input type="date" name="ngay" defaultValue={day ?? ""} className="input w-40" aria-label="Ngày đăng" />
+          {isAdmin && <input name="nguoi" defaultValue={author} placeholder="Người viết" className="input w-36" />}
+          <input name="q" defaultValue={q} placeholder="Tiêu đề" className="input w-40" />
+          <button className="btn-outline">Lọc</button>
+        </form>
         <Link href="/quan-ly/bai-viet/moi" className="btn-primary"><Plus className="h-4 w-4" />Viết bài</Link>
       </PageHeader>
       <div className="container-x py-8">
