@@ -1,8 +1,10 @@
 {
   "name": "Website Đoàn trường",
-  "dockerComposeFile": "docker-compose.yml",
-  "service": "app",
-  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "containerEnv": {
+    "SERVER_ACTIONS_ALLOWED_ORIGINS": "*.app.github.dev",
+    "COOKIE_SECURE": "false"
+  },
   "forwardPorts": [
     3000
   ],
@@ -31,5 +33,6 @@
     "DOANTRUONG_DATABASE_URL": {
       "description": "(Tuỳ chọn) Chuỗi kết nối PostgreSQL trực tuyến, ví dụ của Neon. Để trống để dùng dữ liệu mẫu."
     }
-  }
+  },
+  "postStartCommand": "bash .devcontainer/start-db.sh"
 }

@@ -4,7 +4,16 @@
 #    chỉ cập nhật cấu trúc bảng, KHÔNG tạo admin mẫu hay dữ liệu mẫu.
 #  - Nếu không: dùng PostgreSQL trong Codespace, tạo admin/admin123 và dữ liệu mẫu.
 set -euo pipefail
-DB_URL="${DOANTRUONG_DATABASE_URL:-$DATABASE_URL}"
+if [ -n "${DOANTRUONG_DATABASE_URL:-}" ]; then
+  DB_URL="$DOANTRUONG_DATABASE_URL"
+else
+  # Cài PostgreSQL ngay trong Codespace để chạy với dữ liệu mẫu
+  sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql >/dev/null
+  bash .devcontainer/start-db.sh
+  sudo -u postgres psql -qc "CREATE USER doantruong WITH PASSWORD 'doantruong'" 2>/dev/null || true
+  sudo -u postgres psql -qc "CREATE DATABASE doantruong OWNER doantruong" 2>/dev/null || true
+  DB_URL="postgres://doantruong:doantruong@127.0.0.1:5432/doantruong"
+fi
 if [ ! -f .env ]; then
   cat > .env <<ENV
 DATABASE_URL=${DB_URL}
