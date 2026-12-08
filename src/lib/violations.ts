@@ -5,7 +5,7 @@ import { db, schema } from "@/db";
 const S = schema;
 export async function violationRows(opts: { from: string; to: string; classId?: number | null; includeInactive?: boolean }) {
   return db.select({
-    id: S.violationRecords.id, date: S.violationRecords.date, classId: S.violationRecords.classId, quantity: S.violationRecords.quantity,
+    id: S.violationRecords.id, violationId: S.violationRecords.violationId, date: S.violationRecords.date, classId: S.violationRecords.classId, quantity: S.violationRecords.quantity,
     note: S.violationRecords.note, createdBy: S.violationRecords.createdBy, history: S.violationRecords.history, weekId: S.violationRecords.weekId,
     isActive: S.violationRecords.isActive, description: S.violations.description, subtract: S.violations.subtractGrade, typeName: S.violationTypes.name,
   }).from(S.violationRecords)

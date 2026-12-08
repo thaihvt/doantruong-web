@@ -126,3 +126,36 @@ export async function handleRequestAction(_: ActionState, fd: FormData): Promise
   revalidatePath("/", "layout");
   return done(accept ? "Yêu cầu thay đổi được chấp nhận." : "Đã từ chối yêu cầu.");
 }
+
+/** Quản trị viên sửa một lỗi vi phạm ngay trên trang Danh sách vi phạm: đổi lỗi, số lần, ghi chú (số lần 0 = xóa). */
+export async function adminEditRecordAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await getCurrentUser();
+  if (me?.role !== Role.ADMIN) return { error: "Chỉ quản trị viên mới được sửa vi phạm." };
+  const id = toInt(fd.get("id"));
+  const violationId = toInt(fd.get("violationId"));
+  const quantity = Number(fd.get("quantity"));
+  const note = String(fd.get("note") ?? "").trim().slice(0, 1000);
+  if (!id || !violationId) return { error: "Thiếu thông tin lỗi vi phạm." };
+  if (!Number.isInteger(quantity) || quantity < 0 || quantity > 100) return { error: "Số lần không hợp lệ (0–100)." };
+  const rec = await db.query.violationRecords.findFirst({ where: eq(S.violationRecords.id, id) });
+  if (!rec) return { error: "Không tìm thấy lỗi vi phạm." };
+  if (rec.weekId) return { error: "Ngày này đã được xếp hạng tuần. Muốn sửa, hãy xóa xếp hạng tuần đó trước (Quản lý → Xếp hạng thi đua)." };
+  const vio = await db.query.violations.findFirst({ where: eq(S.violations.id, violationId) });
+  if (!vio) return { error: "Lỗi vi phạm không hợp lệ." };
+
+  const changes: string[] = [];
+  if (violationId !== rec.violationId) {
+    const old = await db.query.violations.findFirst({ where: eq(S.violations.id, rec.violationId) });
+    changes.push(`đổi lỗi "${old?.description ?? ""}" → "${vio.description}"`);
+  }
+  if (quantity !== rec.quantity) changes.push(quantity > 0 ? `số lần ${rec.quantity} → ${quantity}` : "xóa lỗi");
+  if (note !== rec.note) changes.push("sửa ghi chú");
+  if (!changes.length) return { error: "Bạn chưa thay đổi gì." };
+
+  await db.update(S.violationRecords).set({
+    violationId, quantity: quantity > 0 ? quantity : rec.quantity, note, isActive: quantity > 0,
+    history: addHistory(rec.history, `${me.username} ${changes.join(", ")}`),
+  }).where(eq(S.violationRecords.id, id));
+  revalidatePath("/vi-pham");
+  return done(quantity > 0 ? "Đã lưu thay đổi." : "Đã xóa lỗi vi phạm.");
+}

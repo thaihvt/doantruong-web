@@ -1,7 +1,11 @@
+import { asc, eq } from "drizzle-orm";
 import { Download } from "lucide-react";
+import { db, schema } from "@/db";
+import EditViolationDialog from "@/components/EditViolationDialog";
+import { getCurrentUser } from "@/lib/auth";
 import { AutoSubmitSelect, Empty, PageHeader } from "@/components/ui";
 import { addDays, fmtDate, isValidDate, isoWeekday, mondayOf, today } from "@/lib/dates";
-import { DAY_NAMES } from "@/lib/constants";
+import { DAY_NAMES, Role } from "@/lib/constants";
 import { classList, toInt } from "@/lib/queries";
 import { violationRows } from "@/lib/violations";
 import { historyText } from "@/lib/history";
@@ -17,7 +21,15 @@ export default async function ViolationsPage(props: PageProps<"/vi-pham">) {
   const classId = toInt(sp.lop);
   const grade = [10, 11, 12].includes(Number(sp.khoi)) ? Number(sp.khoi) : null;
   const giftedId = toInt(sp.he);
-  const [classes, allClasses, allRows] = await Promise.all([classList(), classList(false), violationRows({ from, to, classId })]);
+  const [classes, allClasses, allRows, me] = await Promise.all([classList(), classList(false), violationRows({ from, to, classId }), getCurrentUser()]);
+  // Quản trị viên được sửa vi phạm ngay trên trang này
+  const isAdmin = me?.role === Role.ADMIN;
+  const vioOptions = isAdmin
+    ? await db.select({ id: schema.violations.id, description: schema.violations.description, subtract: schema.violations.subtractGrade, typeName: schema.violationTypes.name })
+      .from(schema.violations).innerJoin(schema.violationTypes, eq(schema.violations.typeId, schema.violationTypes.id))
+      .where(eq(schema.violations.isActive, true)).orderBy(asc(schema.violationTypes.id), asc(schema.violations.id))
+    : [];
+  const vioGroups = [...new Set(vioOptions.map((v) => v.typeName))].map((t) => [t, vioOptions.filter((v) => v.typeName === t)] as const);
   const name = new Map(allClasses.map((c) => [c.id, c.name]));
   // Lọc theo khối và hệ chuyên (web cũ có ở trang "Xem lịch sử vi phạm")
   const info = new Map(allClasses.map((c) => [c.id, c]));
@@ -66,7 +78,7 @@ export default async function ViolationsPage(props: PageProps<"/vi-pham">) {
                   <span className="badge-gray">{list.length} lỗi</span></h2>
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>Lớp</th><th>Nội quy</th><th>Lỗi vi phạm</th><th className="text-right">Số lần</th><th className="text-right">Điểm trừ</th><th>Ghi chú</th><th>Người chấm</th><th>Lịch sử sửa</th></tr></thead>
+                    <thead><tr><th>Lớp</th><th>Nội quy</th><th>Lỗi vi phạm</th><th className="text-right">Số lần</th><th className="text-right">Điểm trừ</th><th>Ghi chú</th><th>Người chấm</th><th>Lịch sử sửa</th>{isAdmin && <th className="text-right">Sửa</th>}</tr></thead>
                     <tbody>
                       {list.map((r) => (
                         <tr key={r.id}>
@@ -83,6 +95,12 @@ export default async function ViolationsPage(props: PageProps<"/vi-pham">) {
                                 <div className="mt-1 whitespace-pre-line">{historyText(r.history)}</div></details>
                             )}
                           </td>
+                          {isAdmin && (
+                            <td className="text-right">
+                              {r.weekId ? <span className="text-xs text-slate-400" title="Ngày này đã được xếp hạng tuần">Đã xếp hạng</span>
+                                : <EditViolationDialog record={r} title={`${name.get(r.classId)} · ${fmtDate(r.date)}`} groups={vioGroups} />}
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
