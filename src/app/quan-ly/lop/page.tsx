@@ -71,6 +71,11 @@ export default async function ClassesPage() {
                 <div><label className="label">Hệ chuyên</label><select name="giftedClassId" className="input">{giftedOptions}</select></div>
               </div>
               <div><label className="label">Định danh (dùng trong file TKB)</label><input name="identifier" className="input" placeholder="VD: 10T" required /></div>
+              <fieldset className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm">
+                <legend className="text-xs font-semibold text-slate-500">Tạo luôn tài khoản cho lớp?</legend>
+                <label className="flex items-center gap-2"><input type="checkbox" name="makeMonitor" value="1" /> Tài khoản Lớp trưởng</label>
+                <label className="flex items-center gap-2"><input type="checkbox" name="makeRedStar" value="1" /> 2 tài khoản Sao đỏ</label>
+              </fieldset>
               <SubmitButton className="btn-primary w-full">Thêm lớp</SubmitButton>
             </ActionForm>
           </div>

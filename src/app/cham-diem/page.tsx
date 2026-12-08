@@ -6,6 +6,7 @@ import { AutoSubmitSelect, PageHeader } from "@/components/ui";
 import { addViolationsAction, updateRecordAction } from "@/app/actions/emulation";
 import { requireUser } from "@/lib/auth";
 import { DAY_NAMES, Role } from "@/lib/constants";
+import { historyText } from "@/lib/history";
 import { fmtDate, isValidDate, isoWeekday, today } from "@/lib/dates";
 import { classList, toInt } from "@/lib/queries";
 import { checkCanGrade, r2, redStarClassOn } from "@/lib/services/emulation";
@@ -35,6 +36,9 @@ export default async function GradingPage(props: PageProps<"/cham-diem">) {
       .where(and(eq(schema.violationRecords.classId, cls.id), eq(schema.violationRecords.date, date), eq(schema.violationRecords.isActive, true)))
       .orderBy(asc(schema.violations.typeId)) : Promise.resolve([]),
   ]);
+  // Web cũ cho xem khung giờ được phép chấm; hiện cho Sao đỏ / Nhóm tổng hợp biết trước
+  const myTimes = me.role === Role.ADMIN ? [] : await db.select().from(schema.enteringTimes)
+    .where(eq(schema.enteringTimes.role, me.role)).orderBy(asc(schema.enteringTimes.day), asc(schema.enteringTimes.startTime));
   const totalSub = r2(records.reduce((s, x) => s + x.r.quantity * x.subtract, 0));
 
   return (
@@ -58,6 +62,15 @@ export default async function GradingPage(props: PageProps<"/cham-diem">) {
             </div>
             <button className="btn-primary">Mở</button>
           </form>
+        )}
+
+        {myTimes.length > 0 && (
+          <details className="card card-pad mb-6 text-sm">
+            <summary className="cursor-pointer font-semibold text-slate-700">Khung giờ bạn được phép chấm điểm</summary>
+            <ul className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+              {myTimes.map((x) => <li key={x.id}>{DAY_NAMES[x.day]}: <span className="tabular-nums">{x.startTime.slice(0, 5)} – {x.endTime.slice(0, 5)}</span></li>)}
+            </ul>
+          </details>
         )}
 
         {cls && (
@@ -99,7 +112,7 @@ export default async function GradingPage(props: PageProps<"/cham-diem">) {
                         <div className="mt-1 text-xs text-slate-500">−{r2(subtract * r.quantity)} điểm · {r.createdBy}{r.note && ` · ${r.note}`}</div>
                         {r.history && (
                           <details className="mt-1 text-xs text-slate-500"><summary className="flex cursor-pointer items-center gap-1"><History className="h-3 w-3" />Lịch sử</summary>
-                            <pre className="mt-1 whitespace-pre-wrap font-sans">{r.history}</pre></details>
+                            <pre className="mt-1 whitespace-pre-wrap font-sans">{historyText(r.history)}</pre></details>
                         )}
                         {!deny && !r.weekId && (
                           <ActionForm action={updateRecordAction} className="mt-2 flex flex-wrap items-center gap-2">

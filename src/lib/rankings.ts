@@ -36,3 +36,10 @@ export async function rankTable(level: Level, id: number): Promise<{ headers: st
     rows: rows.map((r) => ({ rank: r.rank, classId: r.classId, className: names.get(r.classId) ?? "", cols: [r.totalRank], total: r.totalGrade })),
   };
 }
+
+/** Lịch sử chỉnh sửa của một kỳ xếp hạng (web cũ có nút "Lịch sử chỉnh sửa" trên trang xếp hạng) */
+export async function periodHistory(level: Level, id: number) {
+  const t = level === "tuan" ? S.weeks : level === "thang" ? S.months : level === "hoc-ky" ? S.semesters : S.schoolYears;
+  const [r] = await db.select({ h: t.history }).from(t).where(eq(t.id, id));
+  return r?.h ?? "";
+}

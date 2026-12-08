@@ -170,8 +170,23 @@ export const saveClassAction = wrap(async (fd) => {
   });
   if (dup && isActive) return { error: "Lớp hoặc tên định danh này đã tồn tại với một lớp đang hoạt động." };
   if (id) await db.update(S.classes).set({ grade, giftedClassId, identifier, isActive }).where(eq(S.classes.id, id));
-  else await db.insert(S.classes).values({ grade, giftedClassId, identifier });
-  return ok(id ? "Đã cập nhật lớp." : "Đã thêm lớp.", "/quan-ly/lop");
+  if (id) return ok("Đã cập nhật lớp.", "/quan-ly/lop");
+  const [created] = await db.insert(S.classes).values({ grade, giftedClassId, identifier }).returning({ id: S.classes.id });
+  // Như web cũ: tùy chọn tạo luôn 1 tài khoản Lớp trưởng và 2 tài khoản Sao đỏ cho lớp mới
+  const wanted: number[] = [];
+  if (fd.get("makeMonitor")) wanted.push(Role.MONITOR);
+  if (fd.get("makeRedStar")) wanted.push(Role.RED_STAR, Role.RED_STAR);
+  if (!wanted.length) return ok("Đã thêm lớp.", "/quan-ly/lop");
+  const [g] = await db.select({ name: S.giftedClasses.name }).from(S.giftedClasses).where(eq(S.giftedClasses.id, giftedClassId));
+  const lines: string[] = [];
+  for (const role of wanted) {
+    const username = await generateUsername(role, { grade, giftedName: g?.name ?? "" });
+    const password = randomPassword(8);
+    await db.insert(S.users).values({ username, role, classId: created.id, passwordHash: await hashPassword(password) });
+    lines.push(`${ROLE_NAMES[role]}: ${username} / mật khẩu: ${password}`);
+  }
+  revalidatePath("/quan-ly/tai-khoan");
+  return ok(`Đã thêm lớp và tạo tài khoản (hãy ghi lại, mật khẩu chỉ hiện một lần):\n${lines.join("\n")}`, "/quan-ly/lop");
 });
 
 /** Lên lớp cuối năm: khối 12 ngừng hoạt động, 11 → 12, 10 → 11 (giữ nguyên lịch sử xếp hạng). */

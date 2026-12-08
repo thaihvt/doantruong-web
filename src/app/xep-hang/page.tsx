@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Download, Trophy } from "lucide-react";
 import { AutoSubmitSelect, Empty, PageHeader, RankBadge, Tabs } from "@/components/ui";
 import { SchoolYearPicker } from "@/components/SchoolYearPicker";
-import { LEVELS, periodsOf, rankTable, type Level } from "@/lib/rankings";
+import { LEVELS, periodHistory, periodsOf, rankTable, type Level } from "@/lib/rankings";
+import { historyText } from "@/lib/history";
 import { toInt, yearList } from "@/lib/queries";
 import { today } from "@/lib/dates";
 
@@ -17,7 +18,10 @@ export default async function RankingPage(props: PageProps<"/xep-hang">) {
   const year = years.find((y) => y.id === toInt(sp.nam)) ?? defYear;
   const periods = year ? await periodsOf(level, year.id) : [];
   const period = periods.find((p) => p.id === toInt(sp.id)) ?? periods[0];
-  const data = period ? await rankTable(level, period.id) : null;
+  const [data, history] = period ? await Promise.all([rankTable(level, period.id), periodHistory(level, period.id)]) : [null, ""];
+  const classId = toInt(sp.lop);
+  const shown = data ? (classId ? data.rows.filter((r) => r.classId === classId) : data.rows) : [];
+  const classOptions = data ? [...data.rows].sort((a, b) => a.className.localeCompare(b.className, "vi", { numeric: true })) : [];
   const podium = data?.rows.slice(0, 3) ?? [];
   const q = (l: string) => `/xep-hang?${new URLSearchParams({ loai: l, ...(year ? { nam: String(year.id) } : {}) })}`;
 
@@ -39,6 +43,15 @@ export default async function RankingPage(props: PageProps<"/xep-hang">) {
             </div>
           )}
           {data?.rows.length ? (
+            <div>
+              <label className="label">Lớp</label>
+              <AutoSubmitSelect name="lop" defaultValue={classId ?? ""} className="input w-40">
+                <option value="">Tất cả</option>
+                {classOptions.map((r) => <option key={r.classId} value={r.classId}>{r.className}</option>)}
+              </AutoSubmitSelect>
+            </div>
+          ) : null}
+          {data?.rows.length ? (
             <a href={`/xep-hang/xuat?loai=${level}&id=${period!.id}`} className="btn-outline ml-auto"><Download className="h-4 w-4" />Xuất Excel</a>
           ) : null}
         </form>
@@ -59,7 +72,7 @@ export default async function RankingPage(props: PageProps<"/xep-hang">) {
               <table className="data-table">
                 <thead><tr><th className="w-20">Hạng</th><th>Lớp</th>{data.headers.map((h) => <th key={h} className="text-right">{h}</th>)}<th className="text-right">Tổng điểm</th></tr></thead>
                 <tbody>
-                  {data.rows.map((r) => (
+                  {shown.map((r) => (
                     <tr key={r.classId}>
                       <td><RankBadge rank={r.rank} /></td>
                       <td className="font-semibold"><Link href={`/vi-pham?lop=${r.classId}`} className="hover:text-brand-700">{r.className}</Link></td>
@@ -70,6 +83,12 @@ export default async function RankingPage(props: PageProps<"/xep-hang">) {
                 </tbody>
               </table>
             </div>
+            {historyText(history) && (
+              <details className="card card-pad mt-6">
+                <summary className="cursor-pointer font-semibold text-slate-700">Lịch sử chỉnh sửa</summary>
+                <div className="mt-2 whitespace-pre-line text-sm text-slate-600">{historyText(history)}</div>
+              </details>
+            )}
           </>
         )}
       </div>
