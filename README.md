@@ -22,6 +22,14 @@ Chạy được trên Ubuntu với nginx + systemd, hoặc bằng Docker.
 
 Quy tắc giữ nguyên như hệ thống cũ: điểm tuần = tổng điểm tối đa các loại nề nếp − Σ(số lần × điểm trừ) + học tập (tối đa 20) + phong trào (0,2) + lao động (0,2); tháng / học kỳ / năm là tổng điểm các kỳ con. Sao đỏ không chấm khối mình, không lặp phân công cũ, không chấm chéo. Mật khẩu cũ (BCrypt) vẫn dùng được sau khi chuyển dữ liệu.
 
+## Chạy thử trên GitHub Codespaces (không cần cài gì)
+
+1. Mở repo trên GitHub, bấm nút xanh **Code**, chọn tab **Codespaces**, bấm **Create codespace on main**.
+2. Đợi khoảng 3–5 phút để máy ảo cài đặt (lần đầu). Khi xong, trang web tự mở ở tab mới; nếu không, mở tab **PORTS** phía dưới và bấm biểu tượng quả địa cầu ở cổng 3000.
+3. Đăng nhập: **admin** / **admin123**. Dữ liệu là dữ liệu mẫu (lớp, nội quy, một bài viết).
+
+Codespace tự tắt sau 30 phút không dùng; mở lại ở github.com/codespaces. Tài khoản GitHub cá nhân được miễn phí 120 giờ-lõi mỗi tháng (khoảng 60 giờ với máy 2 lõi).
+
 ## Cài đặt trên Ubuntu (nginx + systemd) — khuyến nghị
 
 Ví dụ cho Ubuntu 22.04/24.04, mã nguồn đặt tại `/opt/doantruong`.

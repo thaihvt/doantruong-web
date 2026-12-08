@@ -1,0 +1,24 @@
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm
+    volumes:
+      - ../..:/workspaces:cached
+    command: sleep infinity
+    network_mode: service:db     # để ứng dụng gọi CSDL qua localhost
+    environment:
+      DATABASE_URL: postgres://doantruong:doantruong@localhost:5432/doantruong
+      SERVER_ACTIONS_ALLOWED_ORIGINS: "*.app.github.dev"
+      COOKIE_SECURE: "false"
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: doantruong
+      POSTGRES_USER: doantruong
+      POSTGRES_PASSWORD: doantruong
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

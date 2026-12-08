@@ -5,7 +5,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["pg", "exceljs", "bcryptjs"],
   experimental: {
-    serverActions: { bodySizeLimit: "10mb" },
+    serverActions: {
+      bodySizeLimit: "10mb",
+      // Cho phép khi chạy sau proxy có tên miền khác (ví dụ GitHub Codespaces: "*.app.github.dev")
+      allowedOrigins: process.env.SERVER_ACTIONS_ALLOWED_ORIGINS?.split(",").map((s) => s.trim()).filter(Boolean),
+    },
   },
   async headers() {
     return [{
