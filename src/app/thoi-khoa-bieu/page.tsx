@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import TimetableGrid from "@/components/TimetableGrid";
@@ -31,27 +30,24 @@ export default async function ClassTimetable(props: PageProps<"/thoi-khoa-bieu">
       <div className="container-x py-8">
         <form className="card card-pad mb-6 flex flex-wrap items-end gap-4">
           <div>
+            <label className="label">Lớp</label>
+            <AutoSubmitSelect name="lop" defaultValue={cls?.id ?? ""} className="input w-56">
+              <option value="">— Chọn lớp —</option>
+              {groupByGrade(classes).map(([grade, list]) => (
+                <optgroup key={grade} label={`Khối ${grade}`}>
+                  {list.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </optgroup>
+              ))}
+            </AutoSubmitSelect>
+          </div>
+          <div>
             <label className="label">Ngày áp dụng</label>
             <AutoSubmitSelect name="ngay" defaultValue={apply ?? ""} className="input w-48">
               {dates.map((d) => <option key={d} value={d}>{fmtDate(d)}</option>)}
             </AutoSubmitSelect>
           </div>
-          {cls && <input type="hidden" name="lop" value={cls.id} />}
+          <noscript><button className="btn-primary">Xem</button></noscript>
         </form>
-
-        <div className="mb-6 space-y-3">
-          {groupByGrade(classes).map(([grade, list]) => (
-            <div key={grade} className="flex flex-wrap items-center gap-2">
-              <span className="w-16 text-sm font-bold text-slate-500">Khối {grade}</span>
-              {list.map((c) => (
-                <Link key={c.id} href={`/thoi-khoa-bieu?${new URLSearchParams({ lop: String(c.id), ...(apply ? { ngay: apply } : {}) })}`}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold ring-1 transition ${c.id === cls?.id ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-slate-700 ring-slate-200 hover:ring-brand-300"}`}>
-                  {c.name}
-                </Link>
-              ))}
-            </div>
-          ))}
-        </div>
 
         {!cls ? <Empty>Chọn một lớp để xem thời khóa biểu.</Empty>
           : entries.length ? (<><h2 className="mb-4 text-xl font-bold">Lớp {cls.name}</h2><TimetableGrid entries={entries} /></>)
