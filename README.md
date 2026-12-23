@@ -43,7 +43,22 @@ Codespace tự tắt sau 30 phút không dùng; mở lại ở github.com/codesp
 
 `vercel.json` đặt máy chủ ở Singapore (`sin1`) cho gần CSDL Neon.
 
-## Cài đặt trên Ubuntu (nginx + systemd) — khuyến nghị
+## Cài trên máy chủ Ubuntu bằng một lệnh (chuyển từ Vercel + Neon về)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/thaihvt/doantruong-web/main/deploy/install-ubuntu.sh -o install-ubuntu.sh
+sudo bash install-ubuntu.sh
+```
+
+Script cài Node.js, PostgreSQL, nginx, build web, hỏi chuỗi kết nối Neon để chép dữ liệu (chỉ đọc, không sửa dữ liệu trên Neon), tải ảnh trên Vercel Blob về máy, bật web chạy nền và sao lưu hằng đêm. Xong thì mở `http://<IP máy chủ>` trong mạng nhà.
+
+- **Cập nhật mã nguồn:** chạy lại `sudo bash install-ubuntu.sh`. Dữ liệu và `.env` được giữ nguyên.
+- **Chép lại dữ liệu mới nhất từ Neon:** `sudo bash install-ubuntu.sh --recopy-data`. Lệnh này sao lưu rồi **xóa** dữ liệu trên máy chủ trước khi chép.
+- **Cổng 80 hoặc 3000 đã có chương trình khác dùng:** `sudo HTTP_PORT=8080 APP_PORT=3100 bash install-ubuntu.sh`.
+- Nên đặt IP cố định cho máy chủ trên router. Nếu IP đổi, sửa `server_name` trong `/etc/nginx/sites-available/doantruong`.
+- Khi web đã chạy qua HTTPS, đổi `COOKIE_SECURE=true` trong `/opt/doantruong/.env` rồi `sudo systemctl restart doantruong`.
+
+## Cài đặt thủ công trên Ubuntu (nginx + systemd)
 
 Ví dụ cho Ubuntu 22.04/24.04, mã nguồn đặt tại `/opt/doantruong`.
 
