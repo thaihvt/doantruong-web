@@ -50,7 +50,7 @@ export default function Header({ nav, user, siteName, badges = {} }: Props) {
       <div className="h-1 bg-gradient-to-r from-brand-700 via-brand-500 to-flag-600" />
       <div ref={ref} className="container-x flex h-16 items-center gap-4">
         <Link href="/" className="flex shrink-0 items-center gap-3">
-          <Image src="/img/logo.png" alt="Logo" width={40} height={40} className="h-10 w-10 rounded-lg object-contain" priority />
+          <Image src="/img/logo-truong.png" alt="Logo" width={40} height={40} className="h-10 w-10 object-contain" priority />
           <div className="leading-tight">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-brand-700">Đoàn TNCS Hồ Chí Minh</div>
             <div className="max-w-[16rem] truncate text-sm font-bold text-slate-900 sm:max-w-none">{siteName}</div>

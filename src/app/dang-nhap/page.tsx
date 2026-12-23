@@ -21,7 +21,7 @@ export default async function LoginPage(props: PageProps<"/dang-nhap">) {
       </div>
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm">
-          <Image src="/img/logo.png" alt="" width={64} height={64} className="h-16 w-16" />
+          <Image src="/img/logo-truong.png" alt="" width={64} height={64} className="h-16 w-16" />
           <h1 className="mt-6 text-2xl font-bold">Đăng nhập</h1>
           <p className="mt-1 text-sm text-slate-500">Dùng tài khoản do Đoàn trường cấp.</p>
           <ActionForm action={loginAction} className="mt-8 space-y-4">

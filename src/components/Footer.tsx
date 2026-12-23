@@ -9,7 +9,7 @@ export default function Footer() {
       <div className="container-x grid gap-10 py-12 md:grid-cols-3">
         <div>
           <div className="flex items-center gap-3">
-            <Image src="/img/logo.png" alt="" width={48} height={48} className="h-12 w-12 rounded-xl bg-white p-1" />
+            <Image src="/img/logo-truong.png" alt="" width={48} height={48} className="h-12 w-12" />
             <div>
               <div className="text-xs uppercase tracking-wider text-brand-300">Đoàn TNCS Hồ Chí Minh</div>
               <div className="font-bold text-white">{SITE.name}</div>
