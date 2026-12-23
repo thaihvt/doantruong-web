@@ -35,7 +35,8 @@ export const MAX_LABOR = Number(process.env.MAX_LABOR_GRADE ?? 0.2);
 export const SITE = {
   name: process.env.NEXT_PUBLIC_SITE_NAME ?? "Đoàn trường THPT Chuyên Hoàng Văn Thụ",
   short: process.env.NEXT_PUBLIC_SITE_SHORT ?? "Đoàn trường HVT",
-  address: process.env.SITE_ADDRESS ?? "P. Thịnh Lang, TP. Hòa Bình, tỉnh Hòa Bình",
+  // dùng || vì .env.example để trống SITE_ADDRESS=
+  address: process.env.SITE_ADDRESS || "Phường Hòa Bình, Tỉnh Phú Thọ",
   phone: process.env.SITE_PHONE ?? "",
   email: process.env.SITE_EMAIL ?? "",
   facebook: process.env.SITE_FACEBOOK ?? "",
