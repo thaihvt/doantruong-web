@@ -101,11 +101,13 @@ async function localizeImages() {
   if (failed.length) console.warn(`Các ảnh sau vẫn dùng link cũ, hãy chạy lại trước khi xóa Vercel Blob:\n  ${failed.join("\n  ")}`);
 }
 
+let inTransaction = false; // chưa kết nối thì gọi ROLLBACK sẽ treo
 try {
   await src.connect();
   await dst.connect();
   await src.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY"); // ảnh chụp nhất quán dù web vẫn đang chạy
   await dst.query("BEGIN");
+  inTransaction = true;
 
   const [from, to] = [await columns(src), await columns(dst)];
   if (!to.size) throw new Error("CSDL đích chưa có bảng. Chạy node scripts/migrate.mjs trước.");
@@ -130,9 +132,9 @@ try {
   await dst.query("COMMIT");
   console.log("Đã chép xong dữ liệu.");
 } catch (e) {
-  await dst.query("ROLLBACK").catch(() => {});
+  if (inTransaction) await dst.query("ROLLBACK").catch(() => {});
   console.error(`Lỗi: ${e.message}\nCSDL trên máy này được giữ nguyên như trước khi chạy.`);
   process.exitCode = 1;
 } finally {
-  await Promise.allSettled([src.end(), dst.end()]);
+  await Promise.allSettled([src.end(), inTransaction && dst.end()]);
 }

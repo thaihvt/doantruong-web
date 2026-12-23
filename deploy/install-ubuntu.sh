@@ -64,6 +64,7 @@ main() {
   say "3/6 Chuẩn bị cơ sở dữ liệu và cấu hình"
   id doantruong >/dev/null 2>&1 || useradd -r -s /usr/sbin/nologin doantruong
   install -d -o doantruong -g doantruong "$DATA" "$DATA/uploads"
+  install -d -m 700 /var/backups/doantruong # bản sao lưu có mật khẩu đã mã hoá, chỉ root được đọc
   systemctl enable --now postgresql
   if [ ! -f .env ]; then
     local pw dbport
