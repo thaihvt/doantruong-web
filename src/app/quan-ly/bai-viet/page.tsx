@@ -2,6 +2,7 @@ import Link from "next/link";
 import { and, desc, eq, ilike, sql } from "drizzle-orm";
 import { Pin, Plus } from "lucide-react";
 import { db, schema } from "@/db";
+import { coverOf, requireSchool } from "@/lib/tenant";
 import { InlineAction } from "@/components/ActionForm";
 import { AutoSubmitSelect, Empty, PageHeader } from "@/components/ui";
 import { deletePostAction, pinPostAction, setPostStatusAction } from "@/app/actions/manage";
@@ -22,6 +23,7 @@ export default async function ManagePosts(props: PageProps<"/quan-ly/bai-viet">)
   const clean = (v: unknown) => String(v ?? "").trim().slice(0, 100).replace(/[%_\\]/g, "");
   const author = isAdmin ? clean(sp.nguoi) : "";
   const q = clean(sp.q);
+  const school = await requireSchool();
   const posts = await db.select({ p: S.posts, author: S.users.username }).from(S.posts).innerJoin(S.users, eq(S.posts.authorId, S.users.id))
     .where(and(st != null ? eq(S.posts.status, st) : undefined, isAdmin ? undefined : eq(S.posts.authorId, me.id),
       day ? sql`(${S.posts.createdAt} at time zone 'Asia/Ho_Chi_Minh')::date = ${day}` : undefined,
@@ -56,7 +58,7 @@ export default async function ManagePosts(props: PageProps<"/quan-ly/bai-viet">)
                       <td>
                         <div className="flex items-center gap-3">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={p.coverImage || "/img/cover-default.jpg"} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" />
+                          <img src={coverOf(school, p.coverImage)} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" />
                           <div>
                             <Link href={`/bai-viet/${p.id}`} className="line-clamp-2 font-semibold hover:text-brand-700">{p.title}</Link>
                             {p.isPinned && <span className="badge-red mt-1"><Pin className="h-3 w-3" />Đang ghim</span>}

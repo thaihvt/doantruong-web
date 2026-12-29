@@ -204,7 +204,8 @@ const DATA = {
 
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
-const { rows } = await client.query("SELECT count(*)::int AS n FROM classes");
+await client.query("SELECT set_config('app.school_id', (SELECT MIN(id)::text FROM schools), false)"); // trường số 1
+const { rows } = await client.query("SELECT count(*)::int AS n FROM classes WHERE school_id = (SELECT MIN(id) FROM schools)");
 if (rows[0].n > 0) {
   console.log("CSDL đã có dữ liệu, bỏ qua dữ liệu mẫu.");
   await client.end();
@@ -212,7 +213,7 @@ if (rows[0].n > 0) {
 }
 await client.query("BEGIN");
 for (const name of DATA.gifted) {
-  const g = await client.query("INSERT INTO gifted_classes (name) VALUES ($1) ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id", [name]);
+  const g = await client.query("INSERT INTO gifted_classes (name) VALUES ($1) ON CONFLICT (school_id, name) DO UPDATE SET name = EXCLUDED.name RETURNING id", [name]);
   for (const grade of [10, 11, 12]) {
     await client.query("INSERT INTO classes (identifier, grade, gifted_class_id, is_active) VALUES ($1, $2, $3, true)", [`${grade} ${name}`, grade, g.rows[0].id]);
   }
@@ -223,7 +224,7 @@ for (const t of DATA.types) {
     await client.query("INSERT INTO violations (type_id, description, subtract_grade, is_active) VALUES ($1, $2, $3, true)", [r.rows[0].id, desc, sub]);
   }
 }
-const admin = await client.query("SELECT id FROM users WHERE role = 1 ORDER BY id LIMIT 1");
+const admin = await client.query("SELECT id FROM users WHERE role = 1 AND school_id = (SELECT MIN(id) FROM schools) ORDER BY id LIMIT 1");
 if (admin.rows.length) {
   await client.query(
     "INSERT INTO posts (author_id, title, summary, content, is_pinned, status) VALUES ($1, $2, $3, $4, true, 0)",

@@ -5,10 +5,12 @@ import { AutoSubmitSelect, Empty, PageHeader, Tabs } from "@/components/ui";
 import { fmtDate, isValidDate } from "@/lib/dates";
 import { classList, groupByGrade, toInt } from "@/lib/queries";
 import { applyDates, currentApplyDate } from "@/lib/services/timetable";
+import { requireView } from "@/lib/auth";
 
 export const metadata = { title: "Thời khóa biểu lớp" };
 
 export default async function ClassTimetable(props: PageProps<"/thoi-khoa-bieu">) {
+  await requireView("/thoi-khoa-bieu");
   const sp = await props.searchParams;
   const [classes, dates, cur] = await Promise.all([classList(), applyDates(), currentApplyDate()]);
   const apply = isValidDate(sp.ngay) && dates.includes(sp.ngay) ? sp.ngay : cur;

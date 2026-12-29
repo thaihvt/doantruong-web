@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Chạy một lần khi tạo Codespace.
-#  - Nếu có Codespaces secret DOANTRUONG_DATABASE_URL: dùng CSDL trực tuyến đó (dữ liệu thật),
+# Bản nhiều trường: mặc định LUÔN dùng PostgreSQL trong Codespace với dữ liệu mẫu, kể cả khi có secret DOANTRUONG_DATABASE_URL,
+# vì nâng cấp cấu trúc bảng sẽ làm hỏng web cũ đang dùng chung CSDL đó. Muốn dùng CSDL trực tuyến thì đặt thêm secret DOANTRUONG_USE_ONLINE_DB=1.
+#  - Nếu dùng CSDL trực tuyến: dùng CSDL trực tuyến đó (dữ liệu thật),
 #    chỉ cập nhật cấu trúc bảng, KHÔNG tạo admin mẫu hay dữ liệu mẫu.
 #  - Nếu không: dùng PostgreSQL trong Codespace, tạo admin/admin123 và dữ liệu mẫu.
 set -euo pipefail
+[ "${DOANTRUONG_USE_ONLINE_DB:-}" = 1 ] || unset DOANTRUONG_DATABASE_URL
 if [ -n "${DOANTRUONG_DATABASE_URL:-}" ]; then
   # bỏ khoảng trắng / dấu nháy thừa nếu lỡ dán vào secret
   DB_URL="$(printf '%s' "$DOANTRUONG_DATABASE_URL" | tr -d '\r\n' | sed -e 's/^[[:space:]"'"'"']*//' -e 's/[[:space:]"'"'"']*$//')"
@@ -32,5 +35,7 @@ if [ -n "${DOANTRUONG_DATABASE_URL:-}" ]; then
 else
   node scripts/create-admin.mjs admin admin123
   node scripts/seed-demo.mjs
-  echo "Xong. Website chạy ở cổng 3000, đăng nhập admin / admin123"
+  node scripts/seed-multi-demo.mjs
+  node scripts/create-admin.mjs --he-thong hethong hethong123
+  echo "Xong. Website chạy ở cổng 3000. Chọn trường rồi đăng nhập admin / admin123; quản trị hệ thống ở /he-thong: hethong / hethong123"
 fi

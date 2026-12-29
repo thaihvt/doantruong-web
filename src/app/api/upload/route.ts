@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const kind = sniffImage(buf);
   if (!kind) return Response.json({ error: "Chỉ chấp nhận ảnh JPG, PNG, GIF, WEBP." }, { status: 400 });
   const now = new Date();
-  const sub = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const sub = `truong-${me.schoolId}/${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}`;
   const name = `${randomBytes(12).toString("hex")}.${kind.ext}`;
   if (USE_BLOB) {
     // Máy chủ serverless (Vercel) không ghi được ổ đĩa: lưu ảnh lên Vercel Blob

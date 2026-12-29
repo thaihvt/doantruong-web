@@ -1,11 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { and, count, eq, ne, sql } from "drizzle-orm";
+import { and, count, eq, gte, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getCurrentUser, hashPassword } from "@/lib/auth";
 import { ROLE_NAMES, Role } from "@/lib/constants";
 import { isValidDate } from "@/lib/dates";
 import { toInt } from "@/lib/queries";
+import { gradesOf, requireSchool } from "@/lib/tenant";
 import { generateUsername, randomPassword } from "@/lib/services/accounts";
 import type { ActionState } from "@/components/ActionForm";
 
@@ -107,6 +108,7 @@ export const resetPasswordAction = wrap(async (fd) => {
   if (!id) return { error: "Thiếu tài khoản." };
   const password = randomPassword();
   const [u] = await db.update(S.users).set({ passwordHash: await hashPassword(password) }).where(eq(S.users.id, id)).returning({ username: S.users.username });
+  if (!u) return { error: "Tài khoản không tồn tại." };
   return ok(`Mật khẩu mới của ${u.username}: ${password}`, "/quan-ly/tai-khoan");
 });
 
@@ -139,19 +141,19 @@ export const toggleTeacherAction = wrap(async (fd) => {
 export const saveGiftedAction = wrap(async (fd) => {
   await admin();
   const name = str(fd, "name", 50);
-  if (!name) return { error: "Hãy nhập tên hệ chuyên." };
+  if (!name) return { error: "Hãy nhập tên." };
   await db.insert(S.giftedClasses).values({ name });
-  return ok("Đã thêm hệ chuyên.", "/quan-ly/lop");
+  return ok("Đã thêm.", "/quan-ly/lop");
 });
 
 export const deleteGiftedAction = wrap(async (fd) => {
   await admin();
   const id = toInt(fd.get("id"));
-  if (!id) return { error: "Thiếu hệ chuyên." };
+  if (!id) return { error: "Thiếu thông tin." };
   const [{ n }] = await db.select({ n: count() }).from(S.classes).where(eq(S.classes.giftedClassId, id));
-  if (n > 0) return { error: "Không thể xóa hệ chuyên này vì đã có lớp." };
+  if (n > 0) return { error: "Không thể xóa vì đã có lớp." };
   await db.delete(S.giftedClasses).where(eq(S.giftedClasses.id, id));
-  return ok("Đã xóa hệ chuyên.", "/quan-ly/lop");
+  return ok("Đã xóa.", "/quan-ly/lop");
 });
 
 export const saveClassAction = wrap(async (fd) => {
@@ -160,8 +162,8 @@ export const saveClassAction = wrap(async (fd) => {
   const grade = toInt(fd.get("grade"));
   const giftedClassId = toInt(fd.get("giftedClassId"));
   const identifier = str(fd, "identifier", 50);
-  if (!grade || ![10, 11, 12].includes(grade)) return { error: "Hãy lựa chọn khối lớp." };
-  if (!giftedClassId) return { error: "Hãy lựa chọn hệ chuyên." };
+  if (!grade || !gradesOf(await requireSchool()).includes(grade)) return { error: "Hãy lựa chọn khối lớp." };
+  if (!giftedClassId) return { error: "Hãy chọn đủ thông tin lớp." };
   if (!identifier) return { error: "Hãy nhập tên định danh cho lớp." };
   const isActive = fd.get("isActive") !== "off";
   const dup = await db.query.classes.findFirst({
@@ -189,22 +191,23 @@ export const saveClassAction = wrap(async (fd) => {
   return ok(`Đã thêm lớp và tạo tài khoản (hãy ghi lại, mật khẩu chỉ hiện một lần):\n${lines.join("\n")}`, "/quan-ly/lop");
 });
 
-/** Lên lớp cuối năm: khối 12 ngừng hoạt động, 11 → 12, 10 → 11 (giữ nguyên lịch sử xếp hạng). */
+/** Lên lớp cuối năm: khối cao nhất ngừng hoạt động, các khối khác lên một khối (giữ nguyên lịch sử xếp hạng). */
 export const promoteClassesAction = wrap(async () => {
   await admin();
+  const { minGrade, maxGrade } = await requireSchool();
   await db.transaction(async (tx) => {
-    await tx.update(S.classes).set({ isActive: false }).where(and(eq(S.classes.grade, 12), eq(S.classes.isActive, true)));
+    await tx.update(S.classes).set({ isActive: false }).where(and(gte(S.classes.grade, maxGrade), eq(S.classes.isActive, true)));
     const rows = await tx.select().from(S.classes).where(eq(S.classes.isActive, true));
     for (const c of rows.sort((a, b) => b.grade - a.grade)) {
       // tạo lớp mới cho khối trên để không làm sai lịch sử xếp hạng cũ
       await tx.update(S.classes).set({ isActive: false }).where(eq(S.classes.id, c.id));
       const [n] = await tx.insert(S.classes).values({
-        grade: c.grade + 1, giftedClassId: c.giftedClassId, identifier: c.identifier.replace(/^1[01]/, String(c.grade + 1)),
+        grade: c.grade + 1, giftedClassId: c.giftedClassId, identifier: c.identifier.replace(new RegExp(`^${c.grade}`), String(c.grade + 1)),
       }).returning();
       await tx.update(S.users).set({ classId: n.id }).where(eq(S.users.classId, c.id));
     }
   });
-  return ok("Đã lên lớp: khối 10 → 11, 11 → 12, khối 12 cũ ngừng hoạt động. Hãy thêm các lớp 10 mới.", "/quan-ly/lop");
+  return ok(`Đã lên lớp, khối ${maxGrade} cũ ngừng hoạt động. Hãy thêm các lớp ${minGrade} mới.`, "/quan-ly/lop");
 });
 
 /* ================================================================ NĂM HỌC */

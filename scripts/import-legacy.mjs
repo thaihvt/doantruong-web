@@ -102,6 +102,10 @@ const d = (v) => (v == null ? null : String(v).slice(0, 10));
 
 try {
   await client.query("BEGIN");
+  // Dữ liệu cũ thuộc về trường số 1. Lệnh này xóa và ghi theo id cũ nên không dùng được khi nền tảng đã có trường khác.
+  const { rows: schools } = await client.query("SELECT id FROM schools ORDER BY id");
+  if (schools.length !== 1) throw new Error(`Chỉ nhập được khi nền tảng có đúng một trường (hiện có ${schools.length}).`);
+  await client.query("SELECT set_config('app.school_id', $1, true)", [String(schools[0].id)]);
   const { rows: [{ n }] } = await client.query("SELECT (SELECT count(*) FROM users) + (SELECT count(*) FROM classes) AS n");
   if (Number(n) > 0) {
     if (!force) throw new Error("CSDL đã có dữ liệu. Chạy lại với --force để xóa và nhập lại.");

@@ -6,9 +6,10 @@ import ActionForm, { SubmitButton } from "@/components/ActionForm";
 import { PageHeader, RankBadge } from "@/components/ui";
 import { saveRankWeekAction, updateWeekScoresAction } from "@/app/actions/manage";
 import { requireAdmin } from "@/lib/auth";
-import { DAY_NAMES, MAX_LABOR, MAX_LEARNING, MAX_MOVEMENT } from "@/lib/constants";
+import { DAY_NAMES } from "@/lib/constants";
 import { fmtDate, isoWeekday } from "@/lib/dates";
 import { classNameMap, toInt } from "@/lib/queries";
+import { requireSchool } from "@/lib/tenant";
 import { unrankedDates } from "@/lib/services/emulation";
 
 export const metadata = { title: "Xếp hạng tuần" };
@@ -16,6 +17,7 @@ const S = schema;
 
 export default async function WeekAdmin(props: PageProps<"/quan-ly/xep-hang/tuan/[id]">) {
   await requireAdmin();
+  const school = await requireSchool();
   const id = toInt((await props.params).id);
   const week = id ? await db.query.weeks.findFirst({ where: eq(S.weeks.id, id) }) : null;
   if (!week) notFound();
@@ -33,7 +35,7 @@ export default async function WeekAdmin(props: PageProps<"/quan-ly/xep-hang/tuan
     <>
       <PageHeader title={`Xếp hạng tuần ${week.week}`} crumbs={[{ href: "/quan-ly/xep-hang", label: "Quản lý xếp hạng" }]}
         sub={locked ? "Tuần đã được gộp vào xếp hạng tháng nên không thể sửa." : "Sửa điểm học tập, phong trào, lao động rồi bấm Lưu để xếp hạng lại."}>
-        <Link href={`/xep-hang?loai=tuan&nam=${week.yearId}&id=${week.id}`} className="btn-outline">Xem trang công khai</Link>
+        <Link href={`/xep-hang?loai=tuan&nam=${week.yearId}&id=${week.id}`} className="btn-outline">Xem bảng xếp hạng</Link>
       </PageHeader>
       <div className="container-x grid gap-6 py-8 xl:grid-cols-[1fr_320px]">
         <ActionForm action={updateWeekScoresAction}>
@@ -41,7 +43,7 @@ export default async function WeekAdmin(props: PageProps<"/quan-ly/xep-hang/tuan
           <div className="table-wrap">
             <table className="data-table">
               <thead><tr><th>Hạng</th><th>Lớp</th><th className="text-right">Nề nếp</th>
-                <th>Học tập (≤{MAX_LEARNING})</th><th>Phong trào (≤{MAX_MOVEMENT})</th><th>Lao động (≤{MAX_LABOR})</th><th className="text-right">Tổng</th></tr></thead>
+                <th>Học tập (≤{school.maxLearning})</th><th>Phong trào (≤{school.maxMovement})</th><th>Lao động (≤{school.maxLabor})</th><th className="text-right">Tổng</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>

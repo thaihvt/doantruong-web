@@ -1,4 +1,4 @@
-# Website Đoàn trường THPT Chuyên Hoàng Văn Thụ
+# Nền tảng website Đoàn trường (nhiều trường)
 
 Bản viết lại của hệ thống cũ (Spring Boot + SQL Server) bằng **Next.js 16 (React, TypeScript) + Tailwind CSS + PostgreSQL**.
 Chạy được trên Ubuntu với nginx + systemd, hoặc bằng Docker.
@@ -22,13 +22,26 @@ Chạy được trên Ubuntu với nginx + systemd, hoặc bằng Docker.
 
 Quy tắc giữ nguyên như hệ thống cũ: điểm tuần = tổng điểm tối đa các loại nề nếp − Σ(số lần × điểm trừ) + học tập (tối đa 20) + phong trào (0,2) + lao động (0,2); tháng / học kỳ / năm là tổng điểm các kỳ con. Sao đỏ không chấm khối mình, không lặp phân công cũ, không chấm chéo. Mật khẩu cũ (BCrypt) vẫn dùng được sau khi chuyển dữ liệu.
 
+## Nhiều trường trên một website
+
+- **Đăng nhập:** vào web là màn hình đăng nhập, chọn trường rồi nhập tài khoản. Tên đăng nhập chỉ cần không trùng trong cùng một trường.
+- **Trang công khai:** mặc định tắt. Quản trị viên trường bật ở **Quản lý → Thông tin trường** thì người chưa đăng nhập xem được tin tức, xếp hạng, thời khóa biểu tại `/truong/<mã trường>`. Vi phạm, nội quy, phân công luôn cần đăng nhập. Muốn bắt buộc đăng nhập mọi trang thì để tắt ở tất cả các trường.
+- **Quản trị hệ thống:** `/he-thong` để thêm, khóa trường và cấp lại mật khẩu quản trị. Tạo tài khoản: `node scripts/create-admin.mjs --he-thong <tên> <mật khẩu>`.
+- **Tách dữ liệu:** mọi bảng có cột `school_id`. Trường được lấy từ phiên đăng nhập, mỗi truy vấn chạy trong giao dịch đã đặt `app.school_id` (`src/db/pool.ts`), và PostgreSQL chặn các dòng của trường khác bằng Row-Level Security. Trong code cứ dùng `db` như bình thường; `forSchool(id)` và `platformDb` chỉ dành cho đăng nhập và quản trị hệ thống.
+- **Thêm bảng mới:** phải có `schoolId: schoolId()` và phần bật RLS như cuối `drizzle/0001_multi_school.sql`; `scripts/migrate.mjs` báo lỗi nếu quên.
+- **Dữ liệu mẫu:** `node scripts/seed-multi-demo.mjs` tạo hai trường giả để thử.
+
+### Nâng cấp từ bản một trường
+
+`scripts/migrate.mjs` chuyển toàn bộ dữ liệu đang có thành trường đầu tiên (mã `hvt`) và lấy tên, liên hệ, thang điểm từ `.env` cũ. **Sao lưu trước khi chạy**: bản web cũ không chạy được với cấu trúc bảng mới. Sau khi nâng cấp mọi người phải đăng nhập lại, và trang công khai tắt cho tới khi quản trị viên bật.
+
 ## Chạy thử trên GitHub Codespaces (không cần cài gì)
 
 1. Mở repo trên GitHub, bấm nút xanh **Code**, chọn tab **Codespaces**, bấm **Create codespace on main**.
 2. Đợi khoảng 3–5 phút để máy ảo cài đặt (lần đầu). Khi xong, trang web tự mở ở tab mới; nếu không, mở tab **PORTS** phía dưới và bấm biểu tượng quả địa cầu ở cổng 3000.
-3. Đăng nhập: **admin** / **admin123**. Dữ liệu là dữ liệu mẫu (lớp, nội quy, một bài viết).
+3. Chọn trường rồi đăng nhập **admin** / **admin123** (cả ba trường mẫu). Quản trị hệ thống ở `/he-thong`: **hethong** / **hethong123**. Tất cả là dữ liệu mẫu.
 
-**Dùng CSDL trực tuyến (Neon) thay cho dữ liệu mẫu:** vào github.com/settings/codespaces, thêm secret `DOANTRUONG_DATABASE_URL` (chuỗi kết nối Neon), cho phép repo này dùng, rồi tạo Codespace mới. Khi đó Codespace không tạo admin mẫu; đăng nhập bằng tài khoản thật.
+**Dùng CSDL trực tuyến (Neon) thay cho dữ liệu mẫu:** vào github.com/settings/codespaces, thêm secret `DOANTRUONG_DATABASE_URL` (chuỗi kết nối Neon) và `DOANTRUONG_USE_ONLINE_DB` = `1`, cho phép repo này dùng, rồi tạo Codespace mới. Cấu trúc bảng trên Neon sẽ được nâng cấp, web bản cũ dùng chung CSDL đó sẽ hỏng. Khi đó Codespace không tạo admin mẫu; đăng nhập bằng tài khoản thật.
 
 Codespace tự tắt sau 30 phút không dùng; mở lại ở github.com/codespaces. Tài khoản GitHub cá nhân được miễn phí 120 giờ-lõi mỗi tháng (khoảng 60 giờ với máy 2 lõi).
 

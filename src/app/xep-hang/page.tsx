@@ -6,10 +6,12 @@ import { LEVELS, periodHistory, periodsOf, rankTable, type Level } from "@/lib/r
 import { historyText } from "@/lib/history";
 import { toInt, yearList } from "@/lib/queries";
 import { today } from "@/lib/dates";
+import { requireView } from "@/lib/auth";
 
 export const metadata = { title: "Xếp hạng thi đua" };
 
 export default async function RankingPage(props: PageProps<"/xep-hang">) {
+  await requireView("/xep-hang");
   const sp = await props.searchParams;
   const level = (LEVELS.find((l) => l.key === sp.loai)?.key ?? "tuan") as Level;
   const years = await yearList();

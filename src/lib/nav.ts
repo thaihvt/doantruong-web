@@ -1,6 +1,6 @@
 import { Role } from "./constants";
 
-export type NavItem = { href: string; label: string; desc?: string; roles?: number[] };
+export type NavItem = { href: string; label: string; desc?: string; roles?: number[]; login?: boolean };
 export type NavGroup = { label: string; href?: string; items?: NavItem[]; roles?: number[] };
 
 const A = Role.ADMIN;
@@ -20,9 +20,9 @@ export const NAV: NavGroup[] = [
     label: "Thi đua",
     items: [
       { href: "/xep-hang", label: "Bảng xếp hạng", desc: "Theo tuần, tháng, học kỳ, năm học" },
-      { href: "/vi-pham", label: "Vi phạm theo ngày", desc: "Danh sách lỗi của các lớp" },
-      { href: "/noi-quy", label: "Nội quy", desc: "Các lỗi và điểm trừ" },
-      { href: "/phan-cong", label: "Phân công trực tuần", desc: "Sao đỏ chấm lớp nào" },
+      { href: "/vi-pham", label: "Vi phạm theo ngày", desc: "Danh sách lỗi của các lớp", login: true },
+      { href: "/noi-quy", label: "Nội quy", desc: "Các lỗi và điểm trừ", login: true },
+      { href: "/phan-cong", label: "Phân công trực tuần", desc: "Sao đỏ chấm lớp nào", login: true },
       { href: "/cham-diem", label: "Chấm điểm thi đua", desc: "Ghi lỗi vi phạm cho lớp", roles: [A, Role.RED_STAR, Role.SUMMARY_GROUP] },
       { href: "/yeu-cau", label: "Yêu cầu sửa vi phạm", desc: "Lớp trưởng gửi, quản trị duyệt", roles: [A, Role.MONITOR] },
     ],
@@ -35,18 +35,19 @@ export const NAV: NavGroup[] = [
       { href: "/quan-ly/xep-hang", label: "Xếp hạng thi đua", desc: "Tạo xếp hạng tuần, tháng, kỳ, năm", roles: [A] },
       { href: "/quan-ly/phan-cong", label: "Phân công Sao đỏ", desc: "Tự động phân công chấm lớp", roles: [A] },
       { href: "/quan-ly/tai-khoan", label: "Tài khoản", desc: "Tạo, khóa, đặt lại mật khẩu", roles: [A] },
-      { href: "/quan-ly/lop", label: "Lớp và hệ chuyên", roles: [A] },
+      { href: "/quan-ly/lop", label: "Lớp", roles: [A] },
       { href: "/quan-ly/giao-vien", label: "Giáo viên", roles: [A] },
       { href: "/quan-ly/nam-hoc", label: "Năm học", roles: [A] },
       { href: "/quan-ly/noi-quy", label: "Nội quy và điểm trừ", roles: [A] },
       { href: "/quan-ly/thoi-gian-cham", label: "Thời gian chấm điểm", roles: [A] },
+      { href: "/quan-ly/truong", label: "Thông tin trường", desc: "Tên, logo, trang công khai, thang điểm", roles: [A] },
     ],
   },
 ];
 
 export function navFor(role: number | null) {
-  const ok = (roles?: number[]) => !roles || (role != null && roles.includes(role));
+  const ok = (roles?: number[], login?: boolean) => (!login || role != null) && (!roles || (role != null && roles.includes(role)));
   return NAV.filter((g) => ok(g.roles))
-    .map((g) => ({ ...g, items: g.items?.filter((i) => ok(i.roles)) }))
+    .map((g) => ({ ...g, items: g.items?.filter((i) => ok(i.roles, i.login)) }))
     .filter((g) => g.href || (g.items && g.items.length));
 }

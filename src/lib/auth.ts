@@ -2,23 +2,16 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { jwtVerify, SignJWT } from "jose";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
-import { db, schema } from "@/db";
+import { forSchool, platformDb } from "@/db/platform";
+import * as schema from "@/db/schema";
 import { Role } from "./constants";
+import { COOKIE, readToken, writeToken } from "./session";
+import { currentSchool } from "./tenant";
 
-const COOKIE = "dt_session";
 const MAX_AGE = 60 * 60 * 24 * 7; // 7 ngày
-
-function secret() {
-  const s = process.env.SESSION_SECRET;
-  if (!s || s.length < 32) {
-    if (process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET phải dài ít nhất 32 ký tự");
-    return new TextEncoder().encode("dev-only-insecure-secret-change-me-please!!");
-  }
-  return new TextEncoder().encode(s);
-}
+const SYSTEM_MAX_AGE = 60 * 60 * 12;
 
 export type SessionUser = Omit<typeof schema.users.$inferSelect, "passwordHash">;
 
@@ -33,49 +26,64 @@ export async function verifyPassword(pw: string, hash: string) {
   }
 }
 
-export async function createSession(userId: number, pwStamp: string) {
-  const token = await new SignJWT({ uid: userId, ps: pwStamp })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(`${MAX_AGE}s`)
-    .sign(secret());
-  (await cookies()).set(COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === "true" : process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: MAX_AGE,
-  });
+export async function createSession(schoolId: number, userId: number, pwStamp: string) {
+  await writeToken(COOKIE.school, { sid: schoolId, uid: userId, ps: pwStamp }, MAX_AGE);
 }
 
 export async function destroySession() {
-  (await cookies()).delete(COOKIE);
+  const jar = await cookies();
+  jar.delete(COOKIE.school);
+  jar.delete(COOKIE.guest);
 }
 
 /** Dấu vân tay mật khẩu: đổi mật khẩu => mọi phiên cũ hết hiệu lực */
 export const pwStamp = (hash: string) => hash.slice(-12);
 
 export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
-  const token = (await cookies()).get(COOKIE)?.value;
+  const token = await readToken(COOKIE.school);
   if (!token) return null;
-  try {
-    const { payload } = await jwtVerify(token, secret());
-    const uid = Number(payload.uid);
-    const u = await db.query.users.findFirst({ where: eq(schema.users.id, uid) });
-    if (!u || !u.isActive || pwStamp(u.passwordHash) !== payload.ps) return null;
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { passwordHash, ...rest } = u;
-    return rest;
-  } catch {
-    return null;
-  }
+  const school = await currentSchool(); // null nếu trường đã bị khóa
+  if (!school || school.id !== token.sid) return null;
+  const u = await forSchool(school.id).query.users.findFirst({ where: eq(schema.users.id, Number(token.uid)) });
+  if (!u || !u.isActive || pwStamp(u.passwordHash) !== token.ps) return null;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { passwordHash, ...rest } = u;
+  return rest;
 });
+
+export const loginUrl = (next?: string) => (next && next !== "/" ? `/dang-nhap?next=${encodeURIComponent(next)}` : "/dang-nhap");
 
 export async function requireUser(...roles: number[]): Promise<SessionUser> {
   const u = await getCurrentUser();
-  if (!u) redirect("/dang-nhap");
+  if (!u) redirect(loginUrl());
   if (roles.length && !roles.includes(u.role)) redirect("/khong-co-quyen");
   return u;
+}
+
+/**
+ * Trang xem được khi đã đăng nhập, hoặc khi trường bật trang công khai.
+ * Phiên hết hạn (đổi mật khẩu, bị khóa) không được dùng để xem như khách của trường chưa bật công khai.
+ */
+export async function requireView(next?: string): Promise<{ school: schema.School; user: SessionUser | null }> {
+  const [school, user] = await Promise.all([currentSchool(), getCurrentUser()]);
+  if (!school || (!user && !school.publicEnabled)) redirect(loginUrl(next));
+  return { school, user };
+}
+
+/* ------------------------------------------------------------- Quản trị hệ thống */
+export async function createSystemSession(id: number, stamp: string) {
+  await writeToken(COOKIE.system, { uid: id, ps: stamp }, SYSTEM_MAX_AGE);
+}
+export const getSystemAdmin = cache(async () => {
+  const token = await readToken(COOKIE.system);
+  if (!token) return null;
+  const a = await platformDb.query.platformAdmins.findFirst({ where: eq(schema.platformAdmins.id, Number(token.uid)) });
+  return a && pwStamp(a.passwordHash) === token.ps ? { id: a.id, username: a.username } : null;
+});
+export async function requireSystemAdmin() {
+  const a = await getSystemAdmin();
+  if (!a) redirect("/he-thong/dang-nhap");
+  return a;
 }
 
 export const requireAdmin = () => requireUser(Role.ADMIN);

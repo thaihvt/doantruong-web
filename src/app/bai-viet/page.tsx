@@ -3,10 +3,12 @@ import { Search } from "lucide-react";
 import PostCard from "@/components/PostCard";
 import { Empty, PageHeader } from "@/components/ui";
 import { publishedPosts } from "@/lib/posts";
+import { requireView } from "@/lib/auth";
 
 export const metadata = { title: "Bản tin" };
 
 export default async function PostsPage(props: PageProps<"/bai-viet">) {
+  await requireView("/bai-viet");
   const sp = await props.searchParams;
   const q = String(sp.q ?? "").slice(0, 100);
   const page = Math.max(1, Number(sp.trang) || 1);

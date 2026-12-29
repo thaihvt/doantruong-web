@@ -25,10 +25,11 @@ function score(text: string, q: string): number | null {
 
 /**
  * Ô chọn có tìm kiếm: gõ một phần tên (có dấu hoặc không dấu) để lọc, chọn xong tự gửi form.
- * Giá trị được gửi qua input ẩn `name`.
+ * Giá trị được gửi qua input ẩn `name`. Truyền `onPick` thì chọn xong không gửi form mà báo cho component cha tự giữ giá trị.
  */
-export default function SearchSelect({ name, options, defaultValue = "", placeholder = "Gõ để tìm…", emptyText = "Không tìm thấy kết quả phù hợp." }: {
-  name: string; options: SearchOption[]; defaultValue?: string; placeholder?: string; emptyText?: string;
+export default function SearchSelect({ name, options, defaultValue = "", placeholder = "Gõ để tìm…", emptyText = "Không tìm thấy kết quả phù hợp.", onPick, id }: {
+  name?: string; options: SearchOption[]; defaultValue?: string; placeholder?: string; emptyText?: string;
+  onPick?: (value: string) => void; id?: string;
 }) {
   const selected = options.find((o) => o.value === defaultValue);
   const [query, setQuery] = useState(selected?.label ?? "");
@@ -49,22 +50,31 @@ export default function SearchSelect({ name, options, defaultValue = "", placeho
   const pick = (o: SearchOption) => {
     setQuery(o.label);
     setOpen(false);
-    if (hidden.current) {
+    if (onPick) onPick(o.value);
+    else if (hidden.current) {
       hidden.current.value = o.value;
       hidden.current.form?.requestSubmit();
     }
   };
 
+  /** Gõ lại thì bỏ lựa chọn cũ, tránh gửi đi giá trị khác với chữ đang hiện */
+  const type = (text: string) => {
+    setQuery(text);
+    setOpen(true);
+    setActive(0);
+    onPick?.("");
+  };
+
   return (
     <div className="relative">
-      <input ref={hidden} type="hidden" name={name} defaultValue={defaultValue} />
+      {!onPick && <input ref={hidden} type="hidden" name={name} defaultValue={defaultValue} />}
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
       <input
-        type="text" role="combobox" aria-controls={listId} aria-expanded={open} aria-autocomplete="list" autoComplete="off"
+        id={id} type="text" role="combobox" aria-controls={listId} aria-expanded={open} aria-autocomplete="list" autoComplete="off"
         value={query} placeholder={placeholder} className="input pl-9 pr-9"
         onFocus={(e) => { setOpen(true); e.currentTarget.select(); }}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
-        onChange={(e) => { setQuery(e.target.value); setOpen(true); setActive(0); }}
+        onChange={(e) => type(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => Math.min(a + 1, results.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
@@ -74,7 +84,7 @@ export default function SearchSelect({ name, options, defaultValue = "", placeho
       />
       {query && (
         <button type="button" aria-label="Xóa" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700"
-          onMouseDown={(e) => e.preventDefault()} onClick={() => { setQuery(""); setOpen(true); }}>
+          onMouseDown={(e) => e.preventDefault()} onClick={() => type("")}>
           <X className="h-4 w-4" />
         </button>
       )}

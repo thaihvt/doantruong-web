@@ -6,10 +6,12 @@ import { AutoSubmitSelect, Empty, PageHeader, Tabs } from "@/components/ui";
 import { fmtDate, isValidDate } from "@/lib/dates";
 import { classNameMap, toInt } from "@/lib/queries";
 import { applyDates, currentApplyDate } from "@/lib/services/timetable";
+import { requireView } from "@/lib/auth";
 
 export const metadata = { title: "Thời khóa biểu giáo viên" };
 
 export default async function TeacherTimetable(props: PageProps<"/thoi-khoa-bieu/giao-vien">) {
+  await requireView("/thoi-khoa-bieu/giao-vien");
   const sp = await props.searchParams;
   const [teachers, dates, cur, names] = await Promise.all([
     db.select().from(schema.teachers).where(eq(schema.teachers.isActive, true)).orderBy(asc(schema.teachers.identifier)),

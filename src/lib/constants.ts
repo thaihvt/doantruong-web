@@ -27,16 +27,5 @@ export const POST_STATUS_NAMES: Record<number, string> = { 0: "Đã đăng", 1: 
 export const RequestStatus = { PENDING: 0, REJECTED: 1, ACCEPTED: 2 } as const;
 export const REQUEST_STATUS_NAMES: Record<number, string> = { 0: "Chờ duyệt", 1: "Từ chối", 2: "Chấp nhận" };
 
-/** Điểm tối đa ngoài nề nếp (Constant.java hệ thống cũ) – có thể đổi qua biến môi trường */
-export const MAX_LEARNING = Number(process.env.MAX_LEARNING_GRADE ?? 20);
-export const MAX_MOVEMENT = Number(process.env.MAX_MOVEMENT_GRADE ?? 0.2);
-export const MAX_LABOR = Number(process.env.MAX_LABOR_GRADE ?? 0.2);
-
-export const SITE = {
-  name: process.env.NEXT_PUBLIC_SITE_NAME ?? "Đoàn trường THPT Chuyên Hoàng Văn Thụ",
-  short: process.env.NEXT_PUBLIC_SITE_SHORT ?? "Đoàn trường HVT",
-  address: process.env.SITE_ADDRESS ?? "P. Thịnh Lang, TP. Hòa Bình, tỉnh Hòa Bình",
-  phone: process.env.SITE_PHONE ?? "",
-  email: process.env.SITE_EMAIL ?? "",
-  facebook: process.env.SITE_FACEBOOK ?? "",
-};
+/** Tên chung của nền tảng, hiện khi chưa vào trường nào. Tên từng trường nằm ở bảng schools. */
+export const PLATFORM_NAME = process.env.PLATFORM_NAME ?? "Cổng thông tin Đoàn trường";
