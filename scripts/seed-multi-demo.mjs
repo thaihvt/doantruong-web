@@ -2,8 +2,8 @@
 /**
  * Tạo hai trường GIẢ để thử bản nhiều trường. Mọi tên người, lớp, điểm đều bịa.
  *   node scripts/seed-multi-demo.mjs
- *  - Trường Mẫu Hoa Sen (hoa-sen): BẬT trang công khai, lớp A1–A4.
- *  - Trường Mẫu Bình Minh (binh-minh): TẮT trang công khai, khối 6–9, thang điểm khác.
+ *  - Trường Mẫu Hoa Sen (hoa-sen): khách xem được không cần đăng nhập, lớp A1–A4.
+ *  - Trường Mẫu Bình Minh (binh-minh): mọi trang đều cần đăng nhập, khối 6–9, thang điểm khác.
  * Cả hai có tài khoản cùng tên: admin / admin123, saodo1 / saodo123, loptruong1 / loptruong123.
  * Trường nào đã có thì bỏ qua.
  */
@@ -105,6 +105,6 @@ for (const s of SCHOOLS) {
       [admin.id, title, `<p>Đây là bài viết mẫu của ${s.short}.</p>`, i === 0]);
   }
   await client.query("COMMIT");
-  console.log(`${s.name}: ${classes.length} lớp, trang công khai ${s.open ? "BẬT" : "TẮT"}.`);
+  console.log(`${s.name}: ${classes.length} lớp, ${s.open ? "khách xem được" : "bắt buộc đăng nhập"}.`);
 }
 await client.end();

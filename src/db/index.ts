@@ -4,8 +4,8 @@ import { scopedDb } from "./pool";
 import * as schema from "./schema";
 
 /**
- * CSDL của trường mà người dùng đang ở. Trường lấy từ phiên đăng nhập (hoặc trang công khai đang xem),
- * không bao giờ lấy từ tham số trên địa chỉ web. Không xác định được trường thì mọi truy vấn đều báo lỗi.
+ * CSDL của trường mà người dùng đang mở trang. Không xác định được trường, hoặc trường không mở cho khách
+ * mà người xem chưa đăng nhập vào trường đó, thì mọi truy vấn đều báo lỗi.
  */
 export const db = scopedDb(async () => {
   const id = await currentSchoolId();

@@ -8,7 +8,7 @@ import { forSchool, platformDb } from "@/db/platform";
 import * as schema from "@/db/schema";
 import { Role } from "./constants";
 import { COOKIE, readToken, writeToken } from "./session";
-import { currentSchool } from "./tenant";
+import { currentSchool, siteOf } from "./tenant";
 
 const MAX_AGE = 60 * 60 * 24 * 7; // 7 ngày
 const SYSTEM_MAX_AGE = 60 * 60 * 12;
@@ -31,9 +31,7 @@ export async function createSession(schoolId: number, userId: number, pwStamp: s
 }
 
 export async function destroySession() {
-  const jar = await cookies();
-  jar.delete(COOKIE.school);
-  jar.delete(COOKIE.guest);
+  (await cookies()).delete(COOKIE.school);
 }
 
 /** Dấu vân tay mật khẩu: đổi mật khẩu => mọi phiên cũ hết hiệu lực */
@@ -42,7 +40,7 @@ export const pwStamp = (hash: string) => hash.slice(-12);
 export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const token = await readToken(COOKIE.school);
   if (!token) return null;
-  const school = await currentSchool(); // null nếu trường đã bị khóa
+  const school = await currentSchool(); // null nếu trường đã bị khóa; phiên của trường khác thì bỏ qua
   if (!school || school.id !== token.sid) return null;
   const u = await forSchool(school.id).query.users.findFirst({ where: eq(schema.users.id, Number(token.uid)) });
   if (!u || !u.isActive || pwStamp(u.passwordHash) !== token.ps) return null;
@@ -61,12 +59,13 @@ export async function requireUser(...roles: number[]): Promise<SessionUser> {
 }
 
 /**
- * Trang xem được khi đã đăng nhập, hoặc khi trường bật trang công khai.
- * Phiên hết hạn (đổi mật khẩu, bị khóa) không được dùng để xem như khách của trường chưa bật công khai.
+ * Trang xem được khi đã đăng nhập, hoặc khi trường mở cho khách.
+ * `details`: vi phạm, nội quy, phân công trực tuần, trường có thể tắt riêng với khách.
  */
-export async function requireView(next?: string): Promise<{ school: schema.School; user: SessionUser | null }> {
+export async function requireView(next?: string, details = false): Promise<{ school: schema.School; user: SessionUser | null }> {
   const [school, user] = await Promise.all([currentSchool(), getCurrentUser()]);
-  if (!school || (!user && !school.publicEnabled)) redirect(loginUrl(next));
+  if (!school) redirect("/chon-truong");
+  if (!user && !(school.publicEnabled && (!details || school.publicDetails))) redirect(loginUrl(next));
   return { school, user };
 }
 
@@ -74,7 +73,9 @@ export async function requireView(next?: string): Promise<{ school: schema.Schoo
 export async function createSystemSession(id: number, stamp: string) {
   await writeToken(COOKIE.system, { uid: id, ps: stamp }, SYSTEM_MAX_AGE);
 }
+/** Trang quản trị hệ thống không mở trên tên miền con của các trường */
 export const getSystemAdmin = cache(async () => {
+  if ((await siteOf()).kind === "school") return null;
   const token = await readToken(COOKIE.system);
   if (!token) return null;
   const a = await platformDb.query.platformAdmins.findFirst({ where: eq(schema.platformAdmins.id, Number(token.uid)) });

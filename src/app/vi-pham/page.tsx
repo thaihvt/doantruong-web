@@ -2,21 +2,20 @@ import { asc, eq } from "drizzle-orm";
 import { Download } from "lucide-react";
 import { db, schema } from "@/db";
 import EditViolationDialog from "@/components/EditViolationDialog";
-import { requireUser } from "@/lib/auth";
+import { requireView } from "@/lib/auth";
 import { AutoSubmitSelect, Empty, PageHeader } from "@/components/ui";
 import { addDays, fmtDate, isValidDate, isoWeekday, mondayOf, today } from "@/lib/dates";
 import { DAY_NAMES, Role } from "@/lib/constants";
 import { classList, toInt } from "@/lib/queries";
 import { violationRows } from "@/lib/violations";
-import { gradesOf, requireSchool } from "@/lib/tenant";
+import { gradesOf } from "@/lib/tenant";
 import { historyText } from "@/lib/history";
 import { r2 } from "@/lib/services/emulation";
 
 export const metadata = { title: "Vi phạm theo ngày" };
 
 export default async function ViolationsPage(props: PageProps<"/vi-pham">) {
-  const me = await requireUser();
-  const school = await requireSchool();
+  const { school, user: me } = await requireView("/vi-pham", true);
   const grades = gradesOf(school);
   const sp = await props.searchParams;
   const t = today();
@@ -27,7 +26,7 @@ export default async function ViolationsPage(props: PageProps<"/vi-pham">) {
   const giftedId = toInt(sp.he);
   const [classes, allClasses, allRows] = await Promise.all([classList(), classList(false), violationRows({ from, to, classId })]);
   // Quản trị viên được sửa vi phạm ngay trên trang này
-  const isAdmin = me.role === Role.ADMIN;
+  const isAdmin = me?.role === Role.ADMIN;
   const vioOptions = isAdmin
     ? await db.select({ id: schema.violations.id, description: schema.violations.description, subtract: schema.violations.subtractGrade, typeName: schema.violationTypes.name })
       .from(schema.violations).innerJoin(schema.violationTypes, eq(schema.violations.typeId, schema.violationTypes.id))

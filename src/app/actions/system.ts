@@ -11,7 +11,9 @@ import {
 import { Role } from "@/lib/constants";
 import { toInt } from "@/lib/queries";
 import { COOKIE } from "@/lib/session";
+import { parseSchoolForm } from "@/lib/school-form";
 import { randomPassword } from "@/lib/services/accounts";
+import { RESERVED_SLUGS, schoolUrl, siteOf } from "@/lib/tenant";
 import type { ActionState } from "@/components/ActionForm";
 
 const str = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? "").trim().slice(0, max);
@@ -22,6 +24,7 @@ const done = (ok: string): ActionState => {
 };
 
 export async function systemLoginAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  if ((await siteOf()).kind === "school") return EXPIRED;
   const username = str(fd, "username", 50).toLowerCase();
   const password = String(fd.get("password") ?? "");
   if (!username || !password) return { error: "Hãy nhập tên đăng nhập và mật khẩu." };
@@ -43,20 +46,26 @@ export async function systemLogoutAction() {
   redirect("/he-thong/dang-nhap");
 }
 
-/** Tạo trường cùng tài khoản quản trị đầu tiên của trường đó */
+async function checkSlug(slug: string, ownId?: number) {
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return "Tên miền con chỉ gồm chữ thường không dấu, số và dấu gạch ngang, ví dụ: le-loi.";
+  if (RESERVED_SLUGS.has(slug)) return `"${slug}" dành riêng cho nền tảng, hãy chọn tên khác.`;
+  const used = await platformDb.query.schools.findFirst({ where: eq(schools.slug, slug) });
+  return used && used.id !== ownId ? "Tên miền con này đã được dùng." : null;
+}
+
+/** Tạo trường cùng tài khoản quản trị đầu tiên. Trường mới không có dữ liệu nào khác. */
 export async function createSchoolAction(_: ActionState, fd: FormData): Promise<ActionState> {
   if (!(await getSystemAdmin())) return EXPIRED;
-  const name = str(fd, "name", 200);
-  const shortName = str(fd, "shortName", 100) || name.slice(0, 100);
   const slug = str(fd, "slug", 40).toLowerCase();
   const username = str(fd, "username", 50) || "admin";
-  if (!name) return { error: "Hãy nhập tên trường." };
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return { error: "Mã trường chỉ gồm chữ thường không dấu, số và dấu gạch ngang, ví dụ: le-loi." };
+  const { error, values } = parseSchoolForm(fd);
+  if (error !== null) return { error };
+  const slugError = await checkSlug(slug);
+  if (slugError) return { error: slugError };
   if (!/^[a-zA-Z0-9_.-]{3,50}$/.test(username)) return { error: "Tên đăng nhập chỉ gồm chữ không dấu, số, dấu _ . - (3–50 ký tự)." };
-  if (await platformDb.query.schools.findFirst({ where: eq(schools.slug, slug) })) return { error: "Mã trường này đã được dùng." };
   const password = randomPassword();
   const passwordHash = await hashPassword(password);
-  const [school] = await platformDb.insert(schools).values({ slug, name, shortName }).returning();
+  const [school] = await platformDb.insert(schools).values({ ...values, slug }).returning();
   try {
     await forSchool(school.id).insert(users).values({ username, passwordHash, role: Role.ADMIN });
   } catch (e) {
@@ -64,7 +73,21 @@ export async function createSchoolAction(_: ActionState, fd: FormData): Promise<
     await platformDb.delete(schools).where(eq(schools.id, school.id));
     return { error: "Không tạo được tài khoản quản trị nên trường chưa được thêm. Hãy thử lại." };
   }
-  return done(`Đã thêm ${name}. Hãy ghi lại, mật khẩu chỉ hiện một lần:\nTên đăng nhập: ${username}\nMật khẩu: ${password}`);
+  return done(`Đã thêm ${values.name}. Hãy ghi lại, mật khẩu chỉ hiện một lần:\nĐịa chỉ: ${await schoolUrl(slug)}\nTên đăng nhập: ${username}\nMật khẩu: ${password}`);
+}
+
+export async function updateSchoolAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  if (!(await getSystemAdmin())) return EXPIRED;
+  const id = toInt(fd.get("id"));
+  if (!id) return { error: "Trường không tồn tại." };
+  const slug = str(fd, "slug", 40).toLowerCase();
+  const { error, values } = parseSchoolForm(fd);
+  if (error !== null) return { error };
+  const slugError = await checkSlug(slug, id);
+  if (slugError) return { error: slugError };
+  await platformDb.update(schools).set({ ...values, slug }).where(eq(schools.id, id));
+  revalidatePath("/", "layout");
+  return { ok: "Đã lưu thông tin trường.", at: Date.now() };
 }
 
 export async function toggleSchoolAction(_: ActionState, fd: FormData): Promise<ActionState> {

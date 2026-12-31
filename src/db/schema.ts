@@ -26,8 +26,10 @@ export const schools = pgTable("schools", {
   photo: varchar("photo", { length: 1000 }).notNull().default(""),
   /** Ảnh bìa cho bài viết không có ảnh riêng */
   defaultCover: varchar("default_cover", { length: 1000 }).notNull().default(""),
-  /** Cho người chưa đăng nhập xem tin tức, xếp hạng, thời khóa biểu */
-  publicEnabled: boolean("public_enabled").notNull().default(false),
+  /** Khách chưa đăng nhập xem được tin tức, xếp hạng, thời khóa biểu. Tắt thì mọi trang đều cần đăng nhập. */
+  publicEnabled: boolean("public_enabled").notNull().default(true),
+  /** Khách xem được cả vi phạm, nội quy, phân công trực tuần (chỉ có tác dụng khi publicEnabled) */
+  publicDetails: boolean("public_details").notNull().default(true),
   minGrade: smallint("min_grade").notNull().default(10),
   maxGrade: smallint("max_grade").notNull().default(12),
   /** Tên gọi của nhóm lớp: "Hệ chuyên", "Ban", "Tên lớp"... */

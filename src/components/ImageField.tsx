@@ -1,10 +1,18 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** Ô tải một ảnh lên (logo, ảnh bìa), gửi đường dẫn ảnh qua input ẩn `name` */
 export default function ImageField({ name, label, hint, defaultValue }: { name: string; label: string; hint?: string; defaultValue: string }) {
   const [url, setUrl] = useState(defaultValue);
   const [msg, setMsg] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  // Form được làm trống thì ảnh cũng phải trở về ban đầu, nếu không logo trường vừa thêm sẽ dính sang trường sau
+  useEffect(() => {
+    const form = input.current?.form;
+    const reset = () => { setUrl(defaultValue); setMsg(""); };
+    form?.addEventListener("reset", reset);
+    return () => form?.removeEventListener("reset", reset);
+  }, [defaultValue]);
   const upload = async (file?: File) => {
     if (!file) return;
     setMsg("Đang tải ảnh…");
@@ -23,7 +31,7 @@ export default function ImageField({ name, label, hint, defaultValue }: { name: 
   return (
     <div>
       <span className="label">{label}</span>
-      <input type="hidden" name={name} value={url} />
+      <input ref={input} type="hidden" name={name} value={url} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {url && <img src={url} alt="" className="mb-2 h-20 rounded-lg border border-slate-200 bg-white object-contain" />}
       <div className="flex flex-wrap items-center gap-2">

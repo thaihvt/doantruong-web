@@ -4,12 +4,12 @@ import { Download } from "lucide-react";
 import { AutoSubmitSelect, Empty, PageHeader } from "@/components/ui";
 import { fmtDate, isValidDate, today } from "@/lib/dates";
 import { classNameMap, groupByGrade, classList, toInt } from "@/lib/queries";
-import { requireUser } from "@/lib/auth";
+import { requireView } from "@/lib/auth";
 
 export const metadata = { title: "Phân công trực tuần" };
 
 export default async function AssignmentPage(props: PageProps<"/phan-cong">) {
-  await requireUser();
+  await requireView("/phan-cong", true);
   const sp = await props.searchParams;
   const S = schema;
   const dates = (await db.selectDistinct({ d: S.redStarAssignments.fromDate }).from(S.redStarAssignments).orderBy(desc(S.redStarAssignments.fromDate))).map((r) => r.d);

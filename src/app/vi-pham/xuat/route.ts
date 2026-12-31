@@ -4,10 +4,10 @@ import { simpleSheet, xlsxResponse } from "@/lib/excel";
 import { classList, toInt } from "@/lib/queries";
 import { violationRows } from "@/lib/violations";
 import { r2 } from "@/lib/services/emulation";
-import { requireUser } from "@/lib/auth";
+import { requireView } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
-  await requireUser();
+  await requireView("/vi-pham", true);
   const p = req.nextUrl.searchParams;
   const from = isValidDate(p.get("tu")) ? p.get("tu")! : today();
   let to = isValidDate(p.get("den")) ? p.get("den")! : from;

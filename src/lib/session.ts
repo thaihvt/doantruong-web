@@ -7,10 +7,8 @@ export const COOKIE = {
   school: "dt_session",
   /** Phiên của quản trị hệ thống */
   system: "dt_system",
-  /** Khách đang xem trang công khai của trường nào */
-  guest: "dt_khach",
-  /** Mã trường đăng nhập lần trước, để chọn sẵn */
-  lastSchool: "dt_truong",
+  /** Đang ở trang của trường nào, CHỈ dùng khi chưa có tên miền riêng cho từng trường */
+  view: "dt_truong",
 } as const;
 
 function secret() {

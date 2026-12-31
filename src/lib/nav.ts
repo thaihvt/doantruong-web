@@ -1,6 +1,6 @@
 import { Role } from "./constants";
 
-export type NavItem = { href: string; label: string; desc?: string; roles?: number[]; login?: boolean };
+export type NavItem = { href: string; label: string; desc?: string; roles?: number[]; details?: boolean };
 export type NavGroup = { label: string; href?: string; items?: NavItem[]; roles?: number[] };
 
 const A = Role.ADMIN;
@@ -20,9 +20,9 @@ export const NAV: NavGroup[] = [
     label: "Thi đua",
     items: [
       { href: "/xep-hang", label: "Bảng xếp hạng", desc: "Theo tuần, tháng, học kỳ, năm học" },
-      { href: "/vi-pham", label: "Vi phạm theo ngày", desc: "Danh sách lỗi của các lớp", login: true },
-      { href: "/noi-quy", label: "Nội quy", desc: "Các lỗi và điểm trừ", login: true },
-      { href: "/phan-cong", label: "Phân công trực tuần", desc: "Sao đỏ chấm lớp nào", login: true },
+      { href: "/vi-pham", label: "Vi phạm theo ngày", desc: "Danh sách lỗi của các lớp", details: true },
+      { href: "/noi-quy", label: "Nội quy", desc: "Các lỗi và điểm trừ", details: true },
+      { href: "/phan-cong", label: "Phân công trực tuần", desc: "Sao đỏ chấm lớp nào", details: true },
       { href: "/cham-diem", label: "Chấm điểm thi đua", desc: "Ghi lỗi vi phạm cho lớp", roles: [A, Role.RED_STAR, Role.SUMMARY_GROUP] },
       { href: "/yeu-cau", label: "Yêu cầu sửa vi phạm", desc: "Lớp trưởng gửi, quản trị duyệt", roles: [A, Role.MONITOR] },
     ],
@@ -45,9 +45,10 @@ export const NAV: NavGroup[] = [
   },
 ];
 
-export function navFor(role: number | null) {
-  const ok = (roles?: number[], login?: boolean) => (!login || role != null) && (!roles || (role != null && roles.includes(role)));
+/** `details`: người xem có được thấy vi phạm, nội quy, phân công không */
+export function navFor(role: number | null, details: boolean) {
+  const ok = (roles?: number[], isDetails?: boolean) => (!isDetails || details) && (!roles || (role != null && roles.includes(role)));
   return NAV.filter((g) => ok(g.roles))
-    .map((g) => ({ ...g, items: g.items?.filter((i) => ok(i.roles, i.login)) }))
+    .map((g) => ({ ...g, items: g.items?.filter((i) => ok(i.roles, i.details)) }))
     .filter((g) => g.href || (g.items && g.items.length));
 }

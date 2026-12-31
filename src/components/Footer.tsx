@@ -4,7 +4,7 @@ import SchoolLogo from "@/components/SchoolLogo";
 import { PLATFORM_NAME } from "@/lib/constants";
 import type { School } from "@/db/schema";
 
-export default function Footer({ school, loggedIn }: { school: School | null; loggedIn: boolean }) {
+export default function Footer({ school, showDetails, switchable }: { school: School | null; showDetails: boolean; switchable: boolean }) {
   const name = school?.name ?? PLATFORM_NAME;
   return (
     <footer className="mt-16 bg-brand-950 text-brand-100">
@@ -31,7 +31,7 @@ export default function Footer({ school, loggedIn }: { school: School | null; lo
           <Link href="/bai-viet" className="hover:text-white">Bản tin</Link>
           <Link href="/thoi-khoa-bieu" className="hover:text-white">Thời khóa biểu</Link>
           <Link href="/xep-hang" className="hover:text-white">Xếp hạng thi đua</Link>
-          {loggedIn && <>
+          {showDetails && <>
             <Link href="/noi-quy" className="hover:text-white">Nội quy</Link>
             <Link href="/vi-pham" className="hover:text-white">Vi phạm theo ngày</Link>
             <Link href="/phan-cong" className="hover:text-white">Phân công trực tuần</Link>
@@ -39,6 +39,7 @@ export default function Footer({ school, loggedIn }: { school: School | null; lo
         </div>}
       </div>
       <div className="border-t border-white/10 py-4 text-center text-xs text-brand-300">
+        {switchable && <><Link href="/chon-truong" className="hover:text-white">Chọn trường khác</Link> · </>}
         © {new Date().getFullYear()} {name}
       </div>
     </footer>

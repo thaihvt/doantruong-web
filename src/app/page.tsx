@@ -11,8 +11,8 @@ import { requireView } from "@/lib/auth";
 const QUICK = [
   { href: "/thoi-khoa-bieu", label: "Thời khóa biểu", desc: "Xem lịch học của lớp", icon: CalendarClock, color: "from-sky-500 to-brand-600" },
   { href: "/xep-hang", label: "Xếp hạng thi đua", desc: "Tuần, tháng, học kỳ, năm", icon: Trophy, color: "from-amber-400 to-orange-500" },
-  { href: "/vi-pham", label: "Vi phạm theo ngày", desc: "Kết quả trực tuần", login: true, icon: ClipboardList, color: "from-rose-500 to-flag-600" },
-  { href: "/noi-quy", label: "Nội quy", desc: "Các lỗi và điểm trừ", login: true, icon: BookOpenCheck, color: "from-emerald-500 to-teal-600" },
+  { href: "/vi-pham", label: "Vi phạm theo ngày", desc: "Kết quả trực tuần", details: true, icon: ClipboardList, color: "from-rose-500 to-flag-600" },
+  { href: "/noi-quy", label: "Nội quy", desc: "Các lỗi và điểm trừ", details: true, icon: BookOpenCheck, color: "from-emerald-500 to-teal-600" },
 ];
 
 export default async function Home() {
@@ -45,7 +45,7 @@ export default async function Home() {
       </section>
 
       <section className="container-x relative z-10 -mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {QUICK.filter((q) => user || !q.login).map((q) => (
+        {QUICK.filter((q) => user || school.publicDetails || !q.details).map((q) => (
           <Link key={q.href} href={q.href} className="card group flex items-center gap-3 p-4 transition hover:-translate-y-0.5 hover:shadow-lg sm:p-5">
             <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow ${q.color}`}><q.icon className="h-5 w-5" /></span>
             <span>
