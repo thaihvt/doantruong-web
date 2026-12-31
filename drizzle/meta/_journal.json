@@ -8,6 +8,27 @@
       "when": 1796655456272,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798584680184,
+      "tag": "0001_multi_school",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798729650443,
+      "tag": "0002_school_public_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798740335113,
+      "tag": "0003_hvt_logo_address",
+      "breakpoints": true
     }
   ]
 }

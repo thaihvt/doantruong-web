@@ -1,20 +1,21 @@
 "use client";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, LogIn, LogOut, Menu, UserRound, X } from "lucide-react";
 import type { NavGroup } from "@/lib/nav";
+import SchoolLogo from "@/components/SchoolLogo";
 import { logoutAction } from "@/app/actions/auth";
 
 type Props = {
   nav: NavGroup[];
   user: { name: string; roleName: string } | null;
   siteName: string;
+  logo: string;
   badges?: Record<string, number>;
 };
 
-export default function Header({ nav, user, siteName, badges = {} }: Props) {
+export default function Header({ nav, user, siteName, logo, badges = {} }: Props) {
   const pathname = usePathname();
   const [open, setOpen] = useState<string | null>(null);
   const [mobile, setMobile] = useState(false);
@@ -50,7 +51,7 @@ export default function Header({ nav, user, siteName, badges = {} }: Props) {
       <div className="h-1 bg-gradient-to-r from-brand-700 via-brand-500 to-flag-600" />
       <div ref={ref} className="container-x flex h-16 items-center gap-4">
         <Link href="/" className="flex shrink-0 items-center gap-3">
-          <Image src="/img/logo.png" alt="Logo" width={40} height={40} className="h-10 w-10 rounded-lg object-contain" priority />
+          <SchoolLogo src={logo} className="h-10 w-10 rounded-lg" />
           <div className="leading-tight">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-brand-700">Đoàn TNCS Hồ Chí Minh</div>
             <div className="max-w-[16rem] truncate text-sm font-bold text-slate-900 sm:max-w-none">{siteName}</div>
@@ -114,12 +115,12 @@ export default function Header({ nav, user, siteName, badges = {} }: Props) {
                 </div>
               )}
             </div>
-          ) : (
+          ) : nav.length > 0 && (
             <Link href="/dang-nhap" className="btn-primary btn-sm"><LogIn className="h-4 w-4" /> Đăng nhập</Link>
           )}
         </div>
 
-        <button type="button" className="btn-ghost ml-auto p-2 lg:hidden" onClick={() => setMobile(!mobile)} aria-label="Mở menu">
+        <button type="button" className={`btn-ghost ml-auto p-2 lg:hidden ${nav.length ? "" : "hidden"}`} onClick={() => setMobile(!mobile)} aria-label="Mở menu">
           {mobile ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
       </div>

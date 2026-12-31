@@ -4,9 +4,11 @@ import { db, schema } from "@/db";
 import { simpleSheet, xlsxResponse } from "@/lib/excel";
 import { fmtDate, isValidDate } from "@/lib/dates";
 import { classList, classNameMap } from "@/lib/queries";
+import { requireView } from "@/lib/auth";
 
 /** Tải phân công trực tuần ra Excel (như nút "Tải xuống" của web cũ) */
 export async function GET(req: NextRequest) {
+  await requireView("/phan-cong", true);
   const date = req.nextUrl.searchParams.get("ngay");
   if (!isValidDate(date)) return new Response("Thiếu ngày", { status: 400 });
   const S = schema;

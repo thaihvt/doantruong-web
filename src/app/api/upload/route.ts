@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getSystemAdmin } from "@/lib/auth";
 import { Role } from "@/lib/constants";
 import { put } from "@vercel/blob";
 import { UPLOAD_DIR, sniffImage } from "@/lib/uploads";
@@ -12,7 +12,9 @@ const MAX = (USE_BLOB ? 4 : 8) * 1024 * 1024;
 
 export async function POST(req: Request) {
   const me = await getCurrentUser();
-  if (!me || (me.role !== Role.ADMIN && me.role !== Role.CLUB_LEADER)) return Response.json({ error: "Không có quyền." }, { status: 403 });
+  // Quản trị hệ thống tải logo, ảnh khi thêm hoặc sửa một trường
+  const folder = me && (me.role === Role.ADMIN || me.role === Role.CLUB_LEADER) ? `truong-${me.schoolId}` : (await getSystemAdmin()) ? "he-thong" : null;
+  if (!folder) return Response.json({ error: "Không có quyền." }, { status: 403 });
   const fd = await req.formData();
   const file = fd.get("file");
   if (!(file instanceof File)) return Response.json({ error: "Thiếu file." }, { status: 400 });
@@ -21,7 +23,7 @@ export async function POST(req: Request) {
   const kind = sniffImage(buf);
   if (!kind) return Response.json({ error: "Chỉ chấp nhận ảnh JPG, PNG, GIF, WEBP." }, { status: 400 });
   const now = new Date();
-  const sub = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const sub = `${folder}/${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}`;
   const name = `${randomBytes(12).toString("hex")}.${kind.ext}`;
   if (USE_BLOB) {
     // Máy chủ serverless (Vercel) không ghi được ổ đĩa: lưu ảnh lên Vercel Blob

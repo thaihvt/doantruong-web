@@ -6,16 +6,17 @@ import PostCard from "@/components/PostCard";
 import { RankBadge } from "@/components/ui";
 import { publishedPosts } from "@/lib/posts";
 import { classNameMap } from "@/lib/queries";
-import { SITE } from "@/lib/constants";
+import { requireView } from "@/lib/auth";
 
 const QUICK = [
   { href: "/thoi-khoa-bieu", label: "Thời khóa biểu", desc: "Xem lịch học của lớp", icon: CalendarClock, color: "from-sky-500 to-brand-600" },
   { href: "/xep-hang", label: "Xếp hạng thi đua", desc: "Tuần, tháng, học kỳ, năm", icon: Trophy, color: "from-amber-400 to-orange-500" },
-  { href: "/vi-pham", label: "Vi phạm theo ngày", desc: "Kết quả trực tuần", icon: ClipboardList, color: "from-rose-500 to-flag-600" },
-  { href: "/noi-quy", label: "Nội quy", desc: "Các lỗi và điểm trừ", icon: BookOpenCheck, color: "from-emerald-500 to-teal-600" },
+  { href: "/vi-pham", label: "Vi phạm theo ngày", desc: "Kết quả trực tuần", details: true, icon: ClipboardList, color: "from-rose-500 to-flag-600" },
+  { href: "/noi-quy", label: "Nội quy", desc: "Các lỗi và điểm trừ", details: true, icon: BookOpenCheck, color: "from-emerald-500 to-teal-600" },
 ];
 
 export default async function Home() {
+  const { school, user } = await requireView();
   const [{ items }, lastWeek, names] = await Promise.all([
     publishedPosts({ size: 7 }),
     db.query.weeks.findFirst({ orderBy: [desc(schema.weeks.yearId), desc(schema.weeks.week)] }),
@@ -30,11 +31,11 @@ export default async function Home() {
     <>
       <section className="relative isolate overflow-hidden bg-brand-950">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/img/hero.jpg" alt="" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-40" />
+        {school.heroImage && <img src={school.heroImage} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-40" />}
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-brand-950 via-brand-900/85 to-brand-700/40" />
         <div className="container-x py-16 sm:py-24">
           <span className="badge bg-white/10 text-brand-100 ring-1 ring-white/20 backdrop-blur"><ShieldCheck className="h-3.5 w-3.5" /> Đoàn TNCS Hồ Chí Minh</span>
-          <h1 className="mt-4 max-w-3xl text-3xl font-extrabold leading-tight text-white sm:text-5xl">{SITE.name}</h1>
+          <h1 className="mt-4 max-w-3xl text-3xl font-extrabold leading-tight text-white sm:text-5xl">{school.name}</h1>
           <p className="mt-4 max-w-2xl text-lg text-brand-100">Tin tức phong trào, thời khóa biểu, kết quả trực tuần và bảng xếp hạng thi đua của các chi đoàn.</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/bai-viet" className="btn bg-white text-brand-800 hover:bg-brand-50">Đọc bản tin <ArrowRight className="h-4 w-4" /></Link>
@@ -44,7 +45,7 @@ export default async function Home() {
       </section>
 
       <section className="container-x relative z-10 -mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {QUICK.map((q) => (
+        {QUICK.filter((q) => user || school.publicDetails || !q.details).map((q) => (
           <Link key={q.href} href={q.href} className="card group flex items-center gap-3 p-4 transition hover:-translate-y-0.5 hover:shadow-lg sm:p-5">
             <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow ${q.color}`}><q.icon className="h-5 w-5" /></span>
             <span>
@@ -94,10 +95,10 @@ export default async function Home() {
           </div>
           <div className="card overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/img/school.jpg" alt="Trường THPT Chuyên Hoàng Văn Thụ" className="aspect-video w-full object-cover" />
+            {school.photo && <img src={school.photo} alt={school.name} className="aspect-video w-full object-cover" />}
             <div className="p-5 text-sm text-slate-600">
               <div className="font-semibold text-slate-900">Học vì ngày mai lập nghiệp</div>
-              <p className="mt-1">{SITE.address}</p>
+              <p className="mt-1">{school.address}</p>
             </div>
           </div>
         </aside>

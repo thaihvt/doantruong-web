@@ -3,10 +3,12 @@ import { Clock } from "lucide-react";
 import { db, schema } from "@/db";
 import { Empty, PageHeader } from "@/components/ui";
 import { DAY_NAMES, ROLE_NAMES } from "@/lib/constants";
+import { requireView } from "@/lib/auth";
 
 export const metadata = { title: "Nội quy" };
 
 export default async function RulesPage() {
+  await requireView("/noi-quy", true);
   const [types, vios, times] = await Promise.all([
     db.select().from(schema.violationTypes).where(eq(schema.violationTypes.isActive, true)).orderBy(asc(schema.violationTypes.id)),
     db.select().from(schema.violations).where(eq(schema.violations.isActive, true)).orderBy(asc(schema.violations.id)),

@@ -2,26 +2,29 @@ import { asc, eq } from "drizzle-orm";
 import { Download } from "lucide-react";
 import { db, schema } from "@/db";
 import EditViolationDialog from "@/components/EditViolationDialog";
-import { getCurrentUser } from "@/lib/auth";
+import { requireView } from "@/lib/auth";
 import { AutoSubmitSelect, Empty, PageHeader } from "@/components/ui";
 import { addDays, fmtDate, isValidDate, isoWeekday, mondayOf, today } from "@/lib/dates";
 import { DAY_NAMES, Role } from "@/lib/constants";
 import { classList, toInt } from "@/lib/queries";
 import { violationRows } from "@/lib/violations";
+import { gradesOf } from "@/lib/tenant";
 import { historyText } from "@/lib/history";
 import { r2 } from "@/lib/services/emulation";
 
 export const metadata = { title: "Vi phạm theo ngày" };
 
 export default async function ViolationsPage(props: PageProps<"/vi-pham">) {
+  const { school, user: me } = await requireView("/vi-pham", true);
+  const grades = gradesOf(school);
   const sp = await props.searchParams;
   const t = today();
   const from = isValidDate(sp.tu) ? sp.tu : mondayOf(t);
   const to = isValidDate(sp.den) && sp.den >= from ? (sp.den < addDays(from, 92) ? sp.den : addDays(from, 92)) : t;
   const classId = toInt(sp.lop);
-  const grade = [10, 11, 12].includes(Number(sp.khoi)) ? Number(sp.khoi) : null;
+  const grade = grades.includes(Number(sp.khoi)) ? Number(sp.khoi) : null;
   const giftedId = toInt(sp.he);
-  const [classes, allClasses, allRows, me] = await Promise.all([classList(), classList(false), violationRows({ from, to, classId }), getCurrentUser()]);
+  const [classes, allClasses, allRows] = await Promise.all([classList(), classList(false), violationRows({ from, to, classId })]);
   // Quản trị viên được sửa vi phạm ngay trên trang này
   const isAdmin = me?.role === Role.ADMIN;
   const vioOptions = isAdmin
@@ -57,11 +60,11 @@ export default async function ViolationsPage(props: PageProps<"/vi-pham">) {
             <label className="label">Khối</label>
             <AutoSubmitSelect name="khoi" defaultValue={grade ?? ""} className="input w-28">
               <option value="">Tất cả</option>
-              {[10, 11, 12].map((g) => <option key={g} value={g}>{g}</option>)}
+              {grades.map((g) => <option key={g} value={g}>{g}</option>)}
             </AutoSubmitSelect>
           </div>
           <div>
-            <label className="label">Hệ chuyên</label>
+            <label className="label">{school.groupLabel}</label>
             <AutoSubmitSelect name="he" defaultValue={giftedId ?? ""} className="input w-40">
               <option value="">Tất cả</option>
               {gifted.map(([id, n]) => <option key={id} value={id}>{n}</option>)}

@@ -1,8 +1,9 @@
 import "server-only";
 import { and, eq, inArray, isNull, ne, notInArray, sum } from "drizzle-orm";
 import { db, schema, type Tx } from "@/db";
-import { MAX_LABOR, MAX_LEARNING, MAX_MOVEMENT, RequestStatus } from "../constants";
+import { RequestStatus } from "../constants";
 import { fmtDate, today } from "../dates";
+import { requireSchool } from "../tenant";
 import { addHistory, r2, ServiceError } from "./emulation";
 
 const S = schema;
@@ -31,6 +32,7 @@ async function activeClassIds(tx: Tx) {
 export async function saveRankWeek(opts: { yearId: number; weekNo: number; dates: string[]; username: string; weekId?: number }) {
   const { yearId, weekNo, dates, username, weekId } = opts;
   if (!dates.length) throw new ServiceError("Hãy chọn ít nhất một ngày.");
+  const school = await requireSchool();
   return db.transaction(async (tx) => {
     const dup = await tx.query.weeks.findFirst({
       where: and(eq(S.weeks.yearId, yearId), eq(S.weeks.week, weekNo), weekId ? ne(S.weeks.id, weekId) : undefined),
@@ -76,9 +78,9 @@ export async function saveRankWeek(opts: { yearId: number; weekNo: number; dates
 
     const rows = (await activeClassIds(tx)).map((classId) => {
       const prev = oldExtra.get(classId);
-      const learningGrade = prev?.learningGrade ?? MAX_LEARNING;
-      const movementGrade = prev?.movementGrade ?? MAX_MOVEMENT;
-      const laborGrade = prev?.laborGrade ?? MAX_LABOR;
+      const learningGrade = prev?.learningGrade ?? school.maxLearning;
+      const movementGrade = prev?.movementGrade ?? school.maxMovement;
+      const laborGrade = prev?.laborGrade ?? school.maxLabor;
       const emulationGrade = r2(baseGrade - (subtract.get(classId) ?? 0));
       return {
         weekId: id, classId, emulationGrade, learningGrade, movementGrade, laborGrade,
@@ -92,6 +94,7 @@ export async function saveRankWeek(opts: { yearId: number; weekNo: number; dates
 }
 
 export async function updateWeekScores(weekId: number, data: Map<number, [number, number, number]>) {
+  const { maxLearning, maxMovement, maxLabor } = await requireSchool();
   return db.transaction(async (tx) => {
     const w = await tx.query.weeks.findFirst({ where: eq(S.weeks.id, weekId) });
     if (!w) throw new ServiceError("Tuần không tồn tại.");
@@ -101,9 +104,9 @@ export async function updateWeekScores(weekId: number, data: Map<number, [number
       const v = data.get(r.classId);
       if (!v) continue;
       const [l, m, b] = v;
-      if (!(l >= 0 && l <= MAX_LEARNING)) throw new ServiceError(`Điểm học tập phải từ 0 đến ${MAX_LEARNING}.`);
-      if (!(m >= 0 && m <= MAX_MOVEMENT)) throw new ServiceError(`Điểm phong trào phải từ 0 đến ${MAX_MOVEMENT}.`);
-      if (!(b >= 0 && b <= MAX_LABOR)) throw new ServiceError(`Điểm lao động phải từ 0 đến ${MAX_LABOR}.`);
+      if (!(l >= 0 && l <= maxLearning)) throw new ServiceError(`Điểm học tập phải từ 0 đến ${maxLearning}.`);
+      if (!(m >= 0 && m <= maxMovement)) throw new ServiceError(`Điểm phong trào phải từ 0 đến ${maxMovement}.`);
+      if (!(b >= 0 && b <= maxLabor)) throw new ServiceError(`Điểm lao động phải từ 0 đến ${maxLabor}.`);
       r.learningGrade = r2(l);
       r.movementGrade = r2(m);
       r.laborGrade = r2(b);

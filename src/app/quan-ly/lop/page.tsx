@@ -5,19 +5,23 @@ import { PageHeader } from "@/components/ui";
 import { deleteGiftedAction, promoteClassesAction, saveClassAction, saveGiftedAction } from "@/app/actions/admin";
 import { requireAdmin } from "@/lib/auth";
 import { classList, groupByGrade } from "@/lib/queries";
+import { gradesOf, requireSchool } from "@/lib/tenant";
 
 export const metadata = { title: "Quản lý lớp" };
 
 export default async function ClassesPage() {
   await requireAdmin();
+  const school = await requireSchool();
+  const grades = gradesOf(school);
+  const label = school.groupLabel;
   const [classes, gifted] = await Promise.all([classList(false), db.select().from(schema.giftedClasses).orderBy(asc(schema.giftedClasses.name))]);
   const giftedOptions = gifted.map((g) => <option key={g.id} value={g.id}>{g.name}</option>);
   const active = classes.filter((c) => c.isActive);
   const inactive = classes.filter((c) => !c.isActive);
   return (
     <>
-      <PageHeader title="Lớp và hệ chuyên" sub={`${active.length} lớp đang hoạt động`}>
-        <InlineAction action={promoteClassesAction} className="btn-outline" confirm="Lên lớp cho toàn trường? Khối 12 hiện tại sẽ ngừng hoạt động, khối 10 → 11, 11 → 12. Tài khoản Sao đỏ, Lớp trưởng chuyển theo lớp.">
+      <PageHeader title="Quản lý lớp" sub={`${active.length} lớp đang hoạt động`}>
+        <InlineAction action={promoteClassesAction} className="btn-outline" confirm={`Lên lớp cho toàn trường? Khối ${school.maxGrade} hiện tại sẽ ngừng hoạt động, các khối còn lại lên một khối. Tài khoản Sao đỏ, Lớp trưởng chuyển theo lớp.`}>
           Lên lớp cuối năm
         </InlineAction>
       </PageHeader>
@@ -35,7 +39,7 @@ export default async function ClassesPage() {
                     <ActionForm action={saveClassAction} className="mt-3 space-y-2">
                       <input type="hidden" name="id" value={c.id} />
                       <div className="grid grid-cols-2 gap-2">
-                        <select name="grade" defaultValue={c.grade} className="input-sm">{[10, 11, 12].map((g) => <option key={g}>{g}</option>)}</select>
+                        <select name="grade" defaultValue={c.grade} className="input-sm">{grades.map((g) => <option key={g}>{g}</option>)}</select>
                         <select name="giftedClassId" defaultValue={c.giftedClassId} className="input-sm">{giftedOptions}</select>
                       </div>
                       <input name="identifier" defaultValue={c.identifier} className="input-sm" placeholder="Định danh" />
@@ -67,8 +71,8 @@ export default async function ClassesPage() {
             <h2 className="text-lg font-bold">Thêm lớp</h2>
             <ActionForm action={saveClassAction} className="mt-4 space-y-3" resetOnSuccess>
               <div className="grid grid-cols-2 gap-2">
-                <div><label className="label">Khối</label><select name="grade" className="input">{[10, 11, 12].map((g) => <option key={g}>{g}</option>)}</select></div>
-                <div><label className="label">Hệ chuyên</label><select name="giftedClassId" className="input">{giftedOptions}</select></div>
+                <div><label className="label">Khối</label><select name="grade" className="input">{grades.map((g) => <option key={g}>{g}</option>)}</select></div>
+                <div><label className="label">{label}</label><select name="giftedClassId" className="input">{giftedOptions}</select></div>
               </div>
               <div><label className="label">Định danh (dùng trong file TKB)</label><input name="identifier" className="input" placeholder="VD: 10T" required /></div>
               <fieldset className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm">
@@ -80,17 +84,17 @@ export default async function ClassesPage() {
             </ActionForm>
           </div>
           <div className="card card-pad">
-            <h2 className="text-lg font-bold">Hệ chuyên</h2>
+            <h2 className="text-lg font-bold">{label}</h2>
             <ul className="mt-3 flex flex-wrap gap-2">
               {gifted.map((g) => (
                 <li key={g.id} className="flex items-center gap-1 rounded-lg bg-slate-100 py-1 pl-3 pr-1 text-sm">
                   {g.name}
-                  <InlineAction action={deleteGiftedAction} fields={{ id: g.id }} className="rounded px-1.5 text-slate-400 hover:bg-red-100 hover:text-red-600" confirm={`Xóa hệ chuyên ${g.name}?`}>×</InlineAction>
+                  <InlineAction action={deleteGiftedAction} fields={{ id: g.id }} className="rounded px-1.5 text-slate-400 hover:bg-red-100 hover:text-red-600" confirm={`Xóa ${g.name}?`}>×</InlineAction>
                 </li>
               ))}
             </ul>
             <ActionForm action={saveGiftedAction} className="mt-4 flex gap-2" resetOnSuccess>
-              <input name="name" className="input-sm" placeholder="Tên hệ chuyên mới" required />
+              <input name="name" className="input-sm" placeholder="Thêm mới" required />
               <SubmitButton className="btn-primary btn-sm">Thêm</SubmitButton>
             </ActionForm>
           </div>

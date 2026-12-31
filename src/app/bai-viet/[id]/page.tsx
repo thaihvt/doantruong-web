@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { ArrowLeft, CalendarDays, UserRound } from "lucide-react";
 import { db, schema } from "@/db";
-import { getCurrentUser } from "@/lib/auth";
+import { coverOf } from "@/lib/tenant";
+import { requireView } from "@/lib/auth";
 import { PostStatus, Role } from "@/lib/constants";
 import { fmtDate } from "@/lib/dates";
 import { cleanHtml } from "@/lib/sanitize";
@@ -16,6 +17,7 @@ async function load(id: number) {
 }
 
 export async function generateMetadata(props: PageProps<"/bai-viet/[id]">) {
+  await requireView();
   const id = toInt((await props.params).id);
   const row = id ? await load(id) : null;
   return { title: row?.p.status === PostStatus.PUBLISHED ? row.p.title : "Bài viết" };
@@ -23,10 +25,10 @@ export async function generateMetadata(props: PageProps<"/bai-viet/[id]">) {
 
 export default async function PostDetail(props: PageProps<"/bai-viet/[id]">) {
   const id = toInt((await props.params).id);
+  const { user: me, school } = await requireView(id ? `/bai-viet/${id}` : "/bai-viet");
   if (!id) notFound();
   const row = await load(id);
   if (!row) notFound();
-  const me = await getCurrentUser();
   const canSee = row.p.status === PostStatus.PUBLISHED || me?.role === Role.ADMIN || me?.id === row.p.authorId;
   if (!canSee) notFound();
   const others = await db.select({ id: schema.posts.id, title: schema.posts.title, createdAt: schema.posts.createdAt, coverImage: schema.posts.coverImage })
@@ -61,7 +63,7 @@ export default async function PostDetail(props: PageProps<"/bai-viet/[id]">) {
               <li key={o.id}>
                 <Link href={`/bai-viet/${o.id}`} className="group flex gap-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={o.coverImage || "/img/cover-default.jpg"} alt="" className="h-16 w-24 shrink-0 rounded-lg object-cover" />
+                  <img src={coverOf(school, o.coverImage)} alt="" className="h-16 w-24 shrink-0 rounded-lg object-cover" />
                   <span>
                     <span className="line-clamp-2 text-sm font-semibold group-hover:text-brand-700">{o.title}</span>
                     <span className="text-xs text-slate-500">{fmtDate(o.createdAt)}</span>

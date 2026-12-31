@@ -9,7 +9,7 @@ export default function PostCard({ p, large = false }: { p: PostCardData; large?
     <Link href={`/bai-viet/${p.id}`} className={`card group flex overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg ${large ? "flex-col md:flex-row" : "flex-col"}`}>
       <div className={`relative overflow-hidden bg-slate-100 ${large ? "aspect-[16/9] md:aspect-auto md:w-3/5" : "aspect-[16/9]"}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={p.coverImage || "/img/cover-default.jpg"} alt="" loading="lazy"
+        <img src={p.coverImage} alt="" loading="lazy"
           className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
         {p.isPinned && <span className="badge absolute left-3 top-3 bg-flag-600 text-white shadow"><Pin className="h-3 w-3" />Tin nổi bật</span>}
       </div>

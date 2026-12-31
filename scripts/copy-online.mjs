@@ -5,6 +5,7 @@
  *
  *   SOURCE_DATABASE_URL='postgresql://...' node scripts/copy-online.mjs [--force]
  *
+ * Chỉ dùng cho nguồn là bản một trường (trước khi nâng cấp); dữ liệu được ghi vào trường số 1.
  * CSDL nguồn chỉ được đọc, không bị thay đổi. CSDL đích phải chạy migrate.mjs trước.
  * --force: XÓA dữ liệu hiện có ở CSDL đích rồi chép lại. Mặc định chỉ chạy khi CSDL đích đang trống.
  * Không dùng pg_dump vì pg_dump cũ hơn phiên bản PostgreSQL của Neon sẽ từ chối chạy.
@@ -47,21 +48,22 @@ async function insertOrder(client, tables) {
      WHERE k.contype = 'f' AND k.connamespace = 'public'::regnamespace AND c.oid <> p.oid`);
   const done = new Set();
   while (done.size < tables.length) {
-    const ready = tables.filter((t) => !done.has(t) && rows.every((r) => r.child !== t || done.has(r.parent)));
+    const ready = tables.filter((t) => !done.has(t) && rows.every((r) => r.child !== t || !tables.includes(r.parent) || done.has(r.parent)));
     if (!ready.length) throw new Error("Các bảng tham chiếu vòng nhau, không xác định được thứ tự chép.");
     ready.forEach((t) => done.add(t));
   }
   return [...done];
 }
 
-async function copyTable(table) {
+async function copyTable(table, cols) {
+  const list = cols.map(q).join(", ");
   await src.query(`DECLARE cur NO SCROLL CURSOR FOR SELECT to_jsonb(t)::text AS j FROM ${q(table)} t`);
   let n = 0;
   for (;;) {
     const { rows } = await src.query(`FETCH ${BATCH} FROM cur`);
     if (!rows.length) break;
     await dst.query(
-      `INSERT INTO ${q(table)} SELECT * FROM jsonb_populate_recordset(NULL::${q(table)}, $1::jsonb)`,
+      `INSERT INTO ${q(table)} (${list}) SELECT ${list} FROM jsonb_populate_recordset(NULL::${q(table)}, $1::jsonb)`,
       [`[${rows.map((r) => r.j).join(",")}]`]);
     n += rows.length;
   }
@@ -111,6 +113,13 @@ try {
 
   const [from, to] = [await columns(src), await columns(dst)];
   if (!to.size) throw new Error("CSDL đích chưa có bảng. Chạy node scripts/migrate.mjs trước.");
+  if (from.has("schools")) throw new Error("CSDL nguồn đã là bản nhiều trường, script này chỉ chép được từ bản một trường.");
+  const { rows: schools } = await dst.query("SELECT id FROM schools ORDER BY id");
+  if (schools.length !== 1) throw new Error(`Máy này đang có ${schools.length} trường. Chỉ chép được khi có đúng một trường, để không xóa nhầm dữ liệu trường khác.`);
+  await dst.query("SELECT set_config('app.school_id', $1, true)", [String(schools[0].id)]);
+  // Bảng của nền tảng và cột school_id chỉ có ở bản nhiều trường
+  for (const t of ["schools", "platform_admins"]) to.delete(t);
+  for (const [t, cols] of to) to.set(t, cols.filter((c) => c !== "school_id"));
   if (JSON.stringify([...from]) !== JSON.stringify([...to])) throw new Error("Cấu trúc bảng ở hai CSDL khác nhau. Cập nhật mã nguồn và chạy migrate.mjs cho cả hai.");
   const tables = await insertOrder(dst, [...to.keys()]);
 
@@ -120,11 +129,11 @@ try {
   if (hasData) await dst.query(`TRUNCATE ${tables.map(q).join(", ")} CASCADE`);
 
   console.log("Đang chép dữ liệu:");
-  for (const t of tables) await copyTable(t);
+  for (const t of tables) await copyTable(t, to.get(t));
 
   const { rows: serials } = await dst.query(
     `SELECT table_name AS t, column_name AS c, pg_get_serial_sequence(quote_ident(table_name), column_name) AS s
-     FROM information_schema.columns WHERE table_schema = 'public' AND column_default LIKE 'nextval(%'`);
+     FROM information_schema.columns WHERE table_schema = 'public' AND column_default LIKE 'nextval(%' AND table_name = ANY($1)`, [tables]);
   for (const { t, c, s } of serials)
     await dst.query(`SELECT setval($1, GREATEST(COALESCE(MAX(${q(c)}), 0), 1), COALESCE(MAX(${q(c)}), 0) > 0) FROM ${q(t)}`, [s]);
 

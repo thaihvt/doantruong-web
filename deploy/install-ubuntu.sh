@@ -85,7 +85,12 @@ main() {
 
   say "4/6 Build website (vài phút)"
   bash scripts/build.sh
-  node scripts/migrate.mjs
+  # Có migration mới thì sao lưu và dừng web trước: web cũ không chạy được trên cấu trúc bảng mới
+  if [ "$(pg -d doantruong -c "SELECT to_regclass('public.users') IS NOT NULL")" = t ]; then
+    bash deploy/backup.sh
+    systemctl stop doantruong 2>/dev/null || true
+  fi
+  node scripts/migrate.mjs || { systemctl start doantruong 2>/dev/null || true; die "Không nâng cấp được cơ sở dữ liệu, dữ liệu vẫn như cũ."; }
   chown -R doantruong:doantruong .next
   [ ! -f .next/standalone/.env ] || chmod 600 .next/standalone/.env
 
