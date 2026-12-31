@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 import { getCurrentUser } from "@/lib/auth";
 import { navFor } from "@/lib/nav";
 import { activeSchools, currentSchool, siteOf } from "@/lib/tenant";
-import { PLATFORM_NAME, ROLE_NAMES, Role, PostStatus, RequestStatus } from "@/lib/constants";
+import { HVT_LOGO, PLATFORM_NAME, ROLE_NAMES, Role, PostStatus, RequestStatus } from "@/lib/constants";
 import { db, schema } from "@/db";
 import { count, eq } from "drizzle-orm";
 
@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: school?.name ?? PLATFORM_NAME, template: `%s | ${school?.shortName ?? PLATFORM_NAME}` },
     description: "Cổng thông tin Đoàn trường: bản tin, thời khóa biểu, thi đua nề nếp và xếp hạng các lớp.",
-    icons: school?.logo === "/img/logo.png" ? "/img/icon.png" : school?.logo || "/img/icon-blank.svg",
+    icons: school?.logo === HVT_LOGO ? { icon: "/img/icon.png", apple: "/img/apple-icon.png" } : school?.logo || "/img/icon-blank.svg",
   };
 }
 

@@ -38,6 +38,8 @@ Quy tắc giữ nguyên như hệ thống cũ: điểm tuần = tổng điểm t
 
 `scripts/migrate.mjs` chuyển toàn bộ dữ liệu đang có thành trường đầu tiên (mã `hvt`) và lấy tên, liên hệ, thang điểm từ `.env` cũ. **Sao lưu trước khi chạy**: bản web cũ không chạy được với cấu trúc bảng mới. Sau khi nâng cấp mọi người phải đăng nhập lại; trang chủ và các trang khác vẫn mở như cũ.
 
+**Quay lại web cũ** mà không mất dữ liệu nhập sau khi nâng cấp (chỉ khi mới có một trường): `node scripts/old-web-mode.mjs on`, rồi chạy mã nguồn cũ. Trước khi dùng lại bản mới: `node scripts/old-web-mode.mjs off`.
+
 ### Khi đã có tên miền
 
 Đặt `ROOT_DOMAIN=tenmien.vn` và `COOKIE_SECURE=true`, khởi động lại web, rồi trỏ tên miền:

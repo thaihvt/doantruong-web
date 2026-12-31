@@ -22,6 +22,13 @@
       "when": 1798729650443,
       "tag": "0002_school_public_details",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798740335113,
+      "tag": "0003_hvt_logo_address",
+      "breakpoints": true
     }
   ]
 }

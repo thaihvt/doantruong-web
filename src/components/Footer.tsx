@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { MapPin, Phone, Mail, Globe } from "lucide-react";
 import SchoolLogo from "@/components/SchoolLogo";
-import { PLATFORM_NAME } from "@/lib/constants";
+import { HVT_LOGO, PLATFORM_NAME } from "@/lib/constants";
 import type { School } from "@/db/schema";
 
 export default function Footer({ school, showDetails, switchable }: { school: School | null; showDetails: boolean; switchable: boolean }) {
@@ -11,7 +11,7 @@ export default function Footer({ school, showDetails, switchable }: { school: Sc
       <div className="container-x grid gap-10 py-12 md:grid-cols-3">
         <div>
           <div className="flex items-center gap-3">
-            <SchoolLogo src={school?.logo ?? ""} className="h-12 w-12 rounded-xl bg-white p-1" />
+            <SchoolLogo src={school?.logo ?? ""} className={`h-12 w-12 ${school?.logo === HVT_LOGO ? "" : "rounded-xl bg-white p-1"}`} />
             <div>
               <div className="text-xs uppercase tracking-wider text-brand-300">Đoàn TNCS Hồ Chí Minh</div>
               <div className="font-bold text-white">{name}</div>

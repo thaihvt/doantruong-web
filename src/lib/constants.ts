@@ -27,5 +27,8 @@ export const POST_STATUS_NAMES: Record<number, string> = { 0: "Đã đăng", 1: 
 export const RequestStatus = { PENDING: 0, REJECTED: 1, ACCEPTED: 2 } as const;
 export const REQUEST_STATUS_NAMES: Record<number, string> = { 0: "Chờ duyệt", 1: "Từ chối", 2: "Chấp nhận" };
 
+/** Logo của trường số 1 có sẵn trong mã nguồn, kèm icon riêng cho trình duyệt; logo các trường khác được tải lên */
+export const HVT_LOGO = "/img/logo-truong.png";
+
 /** Tên chung của nền tảng, hiện khi chưa vào trường nào. Tên từng trường nằm ở bảng schools. */
 export const PLATFORM_NAME = process.env.PLATFORM_NAME ?? "Cổng thông tin Đoàn trường";
