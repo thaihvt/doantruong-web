@@ -15,6 +15,7 @@ Chạy được trên Ubuntu với nginx + systemd, hoặc bằng Docker.
 | Yêu cầu sửa vi phạm (gửi / duyệt) | `/yeu-cau` | Lớp trưởng gửi, Nhóm tổng hợp & Admin duyệt |
 | Tài khoản cá nhân, đổi mật khẩu | `/tai-khoan` | Người đã đăng nhập |
 | Quản lý tài khoản, giáo viên, lớp, năm học, nội quy, thời gian chấm | `/quan-ly/...` | Admin |
+| Nhập danh sách giáo viên từ Excel (có file mẫu) | `/quan-ly/giao-vien` | Admin |
 | Nhập TKB từ Excel (có file mẫu) | `/quan-ly/thoi-khoa-bieu` | Admin, Quản lý TKB |
 | Tổng hợp điểm, chốt xếp hạng | `/quan-ly/xep-hang` | Admin, Nhóm tổng hợp |
 | Tự động phân công Sao đỏ | `/quan-ly/phan-cong` | Admin, Nhóm tổng hợp |

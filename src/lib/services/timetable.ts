@@ -1,8 +1,9 @@
 import "server-only";
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
 import { eq, lte, max, min } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { today } from "../dates";
+import { cellText, loadWorkbook, norm } from "../excel";
 import { ServiceError } from "./emulation";
 
 const S = schema;
@@ -11,20 +12,6 @@ export const SHEET_AFTERNOON = "TKB Chiều";
 const CLASS_ROW = 5; // hàng chứa tên lớp
 const START_COL = 4; // cột D
 
-const norm = (s: string) => s.normalize("NFC").trim().toLowerCase();
-
-function cellText(ws: ExcelJS.Worksheet, row: number, col: number): string {
-  const v = ws.getRow(row).getCell(col).value as unknown;
-  if (v == null) return "";
-  if (typeof v === "object") {
-    const o = v as { richText?: { text: string }[]; text?: string; result?: unknown };
-    if (o.richText) return o.richText.map((t) => t.text).join("").trim();
-    if (o.text != null) return String(o.text).trim();
-    if (o.result != null) return String(o.result).trim();
-  }
-  return String(v).trim();
-}
-
 /**
  * Nhập TKB từ Excel theo mẫu của hệ thống cũ:
  *  - Sheet "TKB Sang": hàng 5 là tên lớp (từ cột D); 30 hàng tiếp = 6 ngày x 5 tiết.
@@ -32,12 +19,7 @@ function cellText(ws: ExcelJS.Worksheet, row: number, col: number): string {
  *  - Ô dạng "Môn-GiáoViên" hoặc chỉ "Môn". Lớp lặp ở cột kế tiếp => tiết tăng cường.
  */
 export async function importTimetable(buf: ArrayBuffer, applyDate: string) {
-  const wb = new ExcelJS.Workbook();
-  try {
-    await wb.xlsx.load(buf);
-  } catch {
-    throw new ServiceError("Không đúng định dạng file (cần file .xlsx).");
-  }
+  const wb = await loadWorkbook(buf);
   const find = (name: string) => wb.worksheets.find((w) => norm(w.name) === norm(name));
   const morning = find(SHEET_MORNING);
   const afternoon = find(SHEET_AFTERNOON);

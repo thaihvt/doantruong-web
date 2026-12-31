@@ -1,5 +1,34 @@
 import "server-only";
 import ExcelJS from "exceljs";
+import { ServiceError } from "./services/emulation";
+
+export const norm = (s: string) => s.normalize("NFC").trim().toLowerCase();
+
+export async function loadWorkbook(buf: ArrayBuffer) {
+  const wb = new ExcelJS.Workbook();
+  try {
+    await wb.xlsx.load(buf);
+  } catch {
+    throw new ServiceError("Không đúng định dạng file (cần file .xlsx).");
+  }
+  return wb;
+}
+
+/** Chữ trong một ô, kể cả ô có định dạng, đường dẫn (email) hoặc công thức */
+export function cellText(ws: ExcelJS.Worksheet, row: number, col: number): string {
+  const read = (v: unknown): string => {
+    if (v == null) return "";
+    if (typeof v === "object") {
+      const o = v as { richText?: { text: string }[]; text?: unknown; result?: unknown; error?: string };
+      if (o.richText) return o.richText.map((t) => t.text).join("").trim();
+      if (o.text != null) return read(o.text);
+      if (o.result != null) return read(o.result);
+      if (o.error || "formula" in o || "sharedFormula" in o) return "";
+    }
+    return String(v).trim();
+  };
+  return read(ws.getRow(row).getCell(col).value);
+}
 
 /** Tạo file Excel đơn giản: tiêu đề + bảng */
 export async function simpleSheet(title: string, headers: string[], rows: (string | number | null)[][]) {

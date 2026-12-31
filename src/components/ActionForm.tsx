@@ -37,7 +37,7 @@ export default function ActionForm({
         }}
       >
         {children}
-        {state?.error && <p className="alert-error mt-3" role="alert">{state.error}</p>}
+        {state?.error && <p className="alert-error mt-3 whitespace-pre-line" role="alert">{state.error}</p>}
         {state?.ok && <p className="alert-success mt-3 whitespace-pre-line" role="status">{state.ok}</p>}
       </form>
     </PendingCtx.Provider>

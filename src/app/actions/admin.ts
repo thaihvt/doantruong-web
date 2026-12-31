@@ -8,6 +8,7 @@ import { isValidDate } from "@/lib/dates";
 import { toInt } from "@/lib/queries";
 import { gradesOf, requireSchool } from "@/lib/tenant";
 import { generateUsername, randomPassword } from "@/lib/services/accounts";
+import { importTeachers } from "@/lib/services/teachers";
 import type { ActionState } from "@/components/ActionForm";
 
 const S = schema;
@@ -126,6 +127,16 @@ export const saveTeacherAction = wrap(async (fd) => {
   if (id) await db.update(S.teachers).set(v).where(eq(S.teachers.id, id));
   else await db.insert(S.teachers).values(v);
   return ok(id ? "Sửa thông tin giáo viên thành công!" : "Thêm giáo viên thành công!", "/quan-ly/giao-vien");
+});
+
+export const importTeachersAction = wrap(async (fd) => {
+  await admin();
+  const file = fd.get("file");
+  if (!(file instanceof File) || !file.size) return { error: "Hãy chọn file Excel." };
+  if (file.size > 5 * 1024 * 1024) return { error: "File quá lớn (tối đa 5MB)." };
+  const r = await importTeachers(await file.arrayBuffer());
+  const parts = [`thêm ${r.added} giáo viên`, r.updated && `cập nhật ${r.updated}`, r.same && `${r.same} người đã có sẵn, không đổi`].filter(Boolean);
+  return ok(`Đã nhập xong: ${parts.join(", ")}.`, "/quan-ly/giao-vien");
 });
 
 export const toggleTeacherAction = wrap(async (fd) => {
