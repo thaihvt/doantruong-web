@@ -43,6 +43,13 @@
       "when": 1798768738583,
       "tag": "0005_campus_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798769190495,
+      "tag": "0006_shared_ranking",
+      "breakpoints": true
     }
   ]
 }

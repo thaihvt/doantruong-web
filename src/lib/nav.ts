@@ -33,7 +33,8 @@ export const NAV: NavGroup[] = [
     roles: [A, C, Role.CLUB_LEADER],
     items: [
       { href: "/quan-ly/bai-viet", label: "Bài viết", desc: "Viết, duyệt và ghim bài", roles: [A, C, Role.CLUB_LEADER] },
-      { href: "/quan-ly/xep-hang", label: "Xếp hạng thi đua", desc: "Tạo xếp hạng tuần, tháng, kỳ, năm", roles: [A, C] },
+      { href: "/quan-ly/xep-hang", label: "Xếp hạng thi đua", desc: "Tạo xếp hạng tuần, tháng, kỳ, năm", roles: [A] },
+      { href: "/quan-ly/xep-hang", label: "Nhập điểm xếp hạng tuần", desc: "Học tập, phong trào, lao động của các lớp", roles: [C] },
       { href: "/quan-ly/phan-cong", label: "Phân công Sao đỏ", desc: "Tự động phân công chấm lớp", roles: [A, C] },
       { href: "/quan-ly/tai-khoan", label: "Tài khoản", desc: "Tạo, khóa, đặt lại mật khẩu", roles: [A, C] },
       { href: "/quan-ly/lop", label: "Lớp", roles: [A, C] },

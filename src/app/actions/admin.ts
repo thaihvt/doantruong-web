@@ -277,13 +277,11 @@ export const deleteCampusAction = wrap(async (fd) => {
   await admin();
   const id = toInt(fd.get("id"));
   if (!id) return { error: "Thiếu thông tin." };
-  const [[c], [u], [w]] = await Promise.all([
+  const [[c], [u]] = await Promise.all([
     db.select({ n: count() }).from(S.classes).where(eq(S.classes.campusId, id)),
     db.select({ n: count() }).from(S.users).where(eq(S.users.campusId, id)),
-    db.select({ n: count() }).from(S.weeks).where(eq(S.weeks.campusId, id)),
   ]);
   if (c.n || u.n) return { error: `Chưa xóa được: phân hiệu còn ${c.n} lớp (kể cả lớp cũ) và ${u.n} tài khoản phụ trách.` };
-  if (w.n) return { error: "Chưa xóa được: phân hiệu còn dữ liệu xếp hạng thi đua." };
   await db.delete(S.campuses).where(eq(S.campuses.id, id));
   return ok("Đã xóa phân hiệu.", "/quan-ly/truong");
 });

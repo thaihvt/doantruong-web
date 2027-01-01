@@ -5,7 +5,7 @@ import { db, schema } from "@/db";
 import PostCard from "@/components/PostCard";
 import { RankBadge } from "@/components/ui";
 import { publishedPosts } from "@/lib/posts";
-import { MAIN_CAMPUS, campusIs, campusList, classNameMap } from "@/lib/queries";
+import { classNameMap } from "@/lib/queries";
 import { requireView } from "@/lib/auth";
 
 const QUICK = [
@@ -17,19 +17,14 @@ const QUICK = [
 
 export default async function Home() {
   const { school, user } = await requireView();
-  const [{ items }, campuses, names] = await Promise.all([
+  const [{ items }, lastWeek, names] = await Promise.all([
     publishedPosts({ size: 7 }),
-    campusList(),
+    db.query.weeks.findFirst({ orderBy: [desc(schema.weeks.yearId), desc(schema.weeks.week)] }),
     classNameMap(),
   ]);
-  // Mỗi phân hiệu xếp hạng riêng nên mỗi nơi một bảng
-  const boards = await Promise.all([null, ...campuses].map(async (campus) => {
-    const lastWeek = await db.query.weeks.findFirst({ where: campusIs(schema.weeks.campusId, campus?.id ?? null), orderBy: [desc(schema.weeks.yearId), desc(schema.weeks.week)] });
-    const top = lastWeek
-      ? await db.select().from(schema.rankWeeks).where(eq(schema.rankWeeks.weekId, lastWeek.id)).orderBy(schema.rankWeeks.rank).limit(5)
-      : [];
-    return { campus, lastWeek, top };
-  }));
+  const top = lastWeek
+    ? await db.select().from(schema.rankWeeks).where(eq(schema.rankWeeks.weekId, lastWeek.id)).orderBy(schema.rankWeeks.rank).limit(5)
+    : [];
   const [featured, ...rest] = items;
 
   return (
@@ -78,11 +73,10 @@ export default async function Home() {
         </div>
 
         <aside className="space-y-6">
-          {boards.map(({ campus, lastWeek, top }) => (
-          <div key={campus?.id ?? 0} className="card overflow-hidden">
+          <div className="card overflow-hidden">
             <div className="bg-gradient-to-r from-brand-700 to-brand-500 px-5 py-4 text-white">
               <div className="flex items-center gap-2 text-sm font-semibold"><Trophy className="h-4 w-4" /> Xếp hạng tuần gần nhất</div>
-              {(lastWeek || campuses.length > 0) && <div className="text-xs text-brand-100">{campuses.length > 0 && (campus?.name ?? MAIN_CAMPUS)}{campuses.length > 0 && lastWeek && " · "}{lastWeek && <>Tuần {lastWeek.week}</>}</div>}
+              {lastWeek && <div className="text-xs text-brand-100">Tuần {lastWeek.week}</div>}
             </div>
             {top.length ? (
               <ul className="divide-y divide-slate-100">
@@ -97,9 +91,8 @@ export default async function Home() {
             ) : (
               <p className="px-5 py-6 text-sm text-slate-500">Chưa có xếp hạng.</p>
             )}
-            <Link href={campuses.length ? `/xep-hang?co-so=${campus?.id ?? 0}` : "/xep-hang"} className="block border-t border-slate-100 px-5 py-3 text-center text-sm font-semibold text-brand-700 hover:bg-slate-50">Bảng xếp hạng đầy đủ</Link>
+            <Link href="/xep-hang" className="block border-t border-slate-100 px-5 py-3 text-center text-sm font-semibold text-brand-700 hover:bg-slate-50">Bảng xếp hạng đầy đủ</Link>
           </div>
-          ))}
           <div className="card overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {school.photo && <img src={school.photo} alt={school.name} className="aspect-video w-full object-cover" />}

@@ -66,15 +66,14 @@ export const deleteTimetableAction = wrap(async (fd) => {
 
 /* ================================================================ XẾP HẠNG */
 export const saveRankWeekAction = wrap(async (fd) => {
-  const me = await need(Role.ADMIN, Role.CAMPUS_ADMIN);
-  const campus = await pickCampus(me, fd.get("campusId"));
+  const me = await need(Role.ADMIN);
   const yearId = toInt(fd.get("yearId"));
   const weekNo = toInt(fd.get("week"));
   const dates = fd.getAll("dates").map(String).filter(isValidDate);
   if (!yearId) return { error: "Không có năm học hiện tại." };
   if (!weekNo) return { error: "Hãy điền tên tuần." };
   const weekId = toInt(fd.get("weekId")) ?? undefined;
-  const id = await saveRankWeek({ yearId, weekNo, dates, campusId: campus?.id ?? null, username: me.username, weekId });
+  const id = await saveRankWeek({ yearId, weekNo, dates, username: me.username, weekId });
   revalidatePath("/xep-hang");
   redirect(`/quan-ly/xep-hang/tuan/${id}`);
 });
@@ -96,42 +95,39 @@ export const updateWeekScoresAction = wrap(async (fd) => {
 });
 
 export const saveRankMonthAction = wrap(async (fd) => {
-  const me = await need(Role.ADMIN, Role.CAMPUS_ADMIN);
-  const campus = await pickCampus(me, fd.get("campusId"));
+  const me = await need(Role.ADMIN);
   const yearId = toInt(fd.get("yearId"));
   const monthNo = toInt(fd.get("month"));
   if (!yearId) return { error: "Không có năm học hiện tại." };
   if (!monthNo || monthNo > 12) return { error: "Hãy điền tên tháng." };
-  await saveRankMonth({ yearId, monthNo, weekIds: ids(fd, "ids"), campusId: campus?.id ?? null, username: me.username, monthId: toInt(fd.get("monthId")) ?? undefined });
+  await saveRankMonth({ yearId, monthNo, weekIds: ids(fd, "ids"), username: me.username, monthId: toInt(fd.get("monthId")) ?? undefined });
   return ok("Đã lưu xếp hạng tháng.", "/xep-hang", "/quan-ly/xep-hang");
 });
 
 export const saveRankSemesterAction = wrap(async (fd) => {
-  const me = await need(Role.ADMIN, Role.CAMPUS_ADMIN);
-  const campus = await pickCampus(me, fd.get("campusId"));
+  const me = await need(Role.ADMIN);
   const yearId = toInt(fd.get("yearId"));
   const semesterNo = toInt(fd.get("semester"));
   if (!yearId) return { error: "Không có năm học hiện tại." };
   if (!semesterNo) return { error: "Hãy điền tên kỳ." };
-  await saveRankSemester({ yearId, semesterNo, monthIds: ids(fd, "ids"), campusId: campus?.id ?? null, username: me.username, semesterId: toInt(fd.get("semesterId")) ?? undefined });
+  await saveRankSemester({ yearId, semesterNo, monthIds: ids(fd, "ids"), username: me.username, semesterId: toInt(fd.get("semesterId")) ?? undefined });
   return ok("Đã lưu xếp hạng học kỳ.", "/xep-hang", "/quan-ly/xep-hang");
 });
 
 export const saveRankYearAction = wrap(async (fd) => {
-  const me = await need(Role.ADMIN, Role.CAMPUS_ADMIN);
-  const campus = await pickCampus(me, fd.get("campusId"));
+  const me = await need(Role.ADMIN);
   const yearId = toInt(fd.get("yearId"));
   if (!yearId) return { error: "Hãy chọn năm học." };
-  await saveRankYear({ yearId, semesterIds: ids(fd, "ids"), campus, username: me.username });
+  await saveRankYear({ yearId, semesterIds: ids(fd, "ids"), username: me.username });
   return ok("Đã lưu xếp hạng năm học.", "/xep-hang", "/quan-ly/xep-hang");
 });
 
 export const deleteRankAction = wrap(async (fd) => {
-  const me = await need(Role.ADMIN, Role.CAMPUS_ADMIN);
+  await need(Role.ADMIN);
   const level = String(fd.get("level"));
   const id = toInt(fd.get("id"));
   if (!id || !["week", "month", "semester"].includes(level)) return { error: "Thiếu thông tin." };
-  await deleteRank(me, level as "week" | "month" | "semester", id);
+  await deleteRank(level as "week" | "month" | "semester", id);
   return ok("Đã xóa xếp hạng.", "/xep-hang", "/quan-ly/xep-hang");
 });
 

@@ -4,33 +4,28 @@ import { AutoSubmitSelect, Empty, PageHeader, RankBadge, Tabs } from "@/componen
 import { SchoolYearPicker } from "@/components/SchoolYearPicker";
 import { LEVELS, periodHistory, periodsOf, rankTable, type Level } from "@/lib/rankings";
 import { historyText } from "@/lib/history";
-import { campusList, toInt, yearList } from "@/lib/queries";
+import { toInt, yearList } from "@/lib/queries";
 import { today } from "@/lib/dates";
 import { requireView } from "@/lib/auth";
-import { viewCampus } from "@/lib/campus";
-import CampusTabs from "@/components/CampusTabs";
 
 export const metadata = { title: "Xếp hạng thi đua" };
 
 export default async function RankingPage(props: PageProps<"/xep-hang">) {
-  const { user } = await requireView("/xep-hang");
+  await requireView("/xep-hang");
   const sp = await props.searchParams;
   const level = (LEVELS.find((l) => l.key === sp.loai)?.key ?? "tuan") as Level;
   const years = await yearList();
   const t = today();
   const defYear = years.find((y) => y.fromDate <= t && y.toDate >= t) ?? years[0];
   const year = years.find((y) => y.id === toInt(sp.nam)) ?? defYear;
-  const campuses = await campusList();
-  const campusId = viewCampus(sp["co-so"], campuses, user);
-  const coSo: Record<string, string> = campuses.length ? { "co-so": String(campusId ?? 0) } : {};
-  const periods = year ? await periodsOf(level, year.id, campusId) : [];
+  const periods = year ? await periodsOf(level, year.id) : [];
   const period = periods.find((p) => p.id === toInt(sp.id)) ?? periods[0];
-  const [data, history] = period ? await Promise.all([rankTable(level, period.id, campusId), periodHistory(level, period.id)]) : [null, ""];
+  const [data, history] = period ? await Promise.all([rankTable(level, period.id), periodHistory(level, period.id)]) : [null, ""];
   const classId = toInt(sp.lop);
   const shown = data ? (classId ? data.rows.filter((r) => r.classId === classId) : data.rows) : [];
   const classOptions = data ? [...data.rows].sort((a, b) => a.className.localeCompare(b.className, "vi", { numeric: true })) : [];
   const podium = data?.rows.slice(0, 3) ?? [];
-  const q = (l: string) => `/xep-hang?${new URLSearchParams({ loai: l, ...(year ? { nam: String(year.id) } : {}), ...coSo })}`;
+  const q = (l: string) => `/xep-hang?${new URLSearchParams({ loai: l, ...(year ? { nam: String(year.id) } : {}) })}`;
 
   return (
     <>
@@ -38,10 +33,8 @@ export default async function RankingPage(props: PageProps<"/xep-hang">) {
         <Tabs active={level} items={LEVELS.map((l) => ({ key: l.key, label: l.label, href: q(l.key) }))} />
       </PageHeader>
       <div className="container-x py-8">
-        <CampusTabs path="/xep-hang" campuses={campuses} value={campusId} params={{ loai: level, ...(year ? { nam: String(year.id) } : {}) }} />
         <form className="card card-pad mb-6 flex flex-wrap items-end gap-4">
           <input type="hidden" name="loai" value={level} />
-          {campuses.length > 0 && <input type="hidden" name="co-so" value={campusId ?? 0} />}
           <SchoolYearPicker years={years} value={year?.id} />
           {level !== "nam" && (
             <div>
@@ -61,7 +54,7 @@ export default async function RankingPage(props: PageProps<"/xep-hang">) {
             </div>
           ) : null}
           {data?.rows.length ? (
-            <a href={`/xep-hang/xuat?loai=${level}&id=${period!.id}${campusId ? `&co-so=${campusId}` : ""}`} className="btn-outline ml-auto"><Download className="h-4 w-4" />Xuất Excel</a>
+            <a href={`/xep-hang/xuat?loai=${level}&id=${period!.id}`} className="btn-outline ml-auto"><Download className="h-4 w-4" />Xuất Excel</a>
           ) : null}
         </form>
 
