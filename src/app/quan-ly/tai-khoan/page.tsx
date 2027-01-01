@@ -2,15 +2,17 @@ import { and, asc, count, eq, ilike, or } from "drizzle-orm";
 import Link from "next/link";
 import { db, schema } from "@/db";
 import ActionForm, { InlineAction, SubmitButton } from "@/components/ActionForm";
+import CampusSelect from "@/components/CampusSelect";
 import { AutoSubmitSelect, Empty, PageHeader } from "@/components/ui";
 import { createAccountAction, resetPasswordAction, toggleAccountAction, updateAccountAction } from "@/app/actions/admin";
 import { requireAdmin } from "@/lib/auth";
 import { ROLE_NAMES } from "@/lib/constants";
-import { classList, toInt } from "@/lib/queries";
+import { campusList, classList, toInt } from "@/lib/queries";
 
 export const metadata = { title: "Quản lý tài khoản" };
 const S = schema;
 const PAGE = 30;
+const campusField = { label: "Nơi phụ trách (chỉ với Quản lý thời khóa biểu)", none: "Cả trường" };
 
 export default async function AccountsPage(props: PageProps<"/quan-ly/tai-khoan">) {
   const me = await requireAdmin();
@@ -18,7 +20,7 @@ export default async function AccountsPage(props: PageProps<"/quan-ly/tai-khoan"
   const q = String(sp.q ?? "").trim().slice(0, 50);
   const role = toInt(sp.role);
   const page = Math.max(1, Number(sp.trang) || 1);
-  const classes = await classList();
+  const [classes, campuses] = await Promise.all([classList(), campusList()]);
   const name = new Map(classes.map((c) => [c.id, c.name]));
   const where = and(role ? eq(S.users.role, role) : undefined,
     q ? or(ilike(S.users.username, `%${q}%`), ilike(S.users.fullName, `%${q}%`)) : undefined);
@@ -49,7 +51,7 @@ export default async function AccountsPage(props: PageProps<"/quan-ly/tai-khoan"
                   {users.map((u) => (
                     <tr key={u.id}>
                       <td><div className="font-semibold">{u.username}</div><div className="text-xs text-slate-500">{u.fullName}{u.phone && ` · ${u.phone}`}</div></td>
-                      <td className="whitespace-nowrap">{ROLE_NAMES[u.role]}</td>
+                      <td className="whitespace-nowrap">{ROLE_NAMES[u.role]}{u.campusId && <div className="text-xs text-slate-500">{campuses.find((c) => c.id === u.campusId)?.name}</div>}</td>
                       <td>{u.classId ? name.get(u.classId) ?? "—" : "—"}</td>
                       <td>{u.isActive ? <span className="badge-green">Hoạt động</span> : <span className="badge-red">Đã khóa</span>}</td>
                       <td className="text-right">
@@ -65,6 +67,7 @@ export default async function AccountsPage(props: PageProps<"/quan-ly/tai-khoan"
                               </div>
                               <div><label className="label">Chức vụ</label><select name="role" defaultValue={u.role} className="input-sm">{roleOptions}</select></div>
                               <div><label className="label">Lớp</label><select name="classId" defaultValue={u.classId ?? ""} className="input-sm"><option value="">— Không —</option>{classOptions}</select></div>
+                              <CampusSelect campuses={campuses} value={u.campusId} {...campusField} className="input-sm" />
                               <SubmitButton className="btn-primary btn-sm w-full">Lưu</SubmitButton>
                             </ActionForm>
                             <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
@@ -100,6 +103,7 @@ export default async function AccountsPage(props: PageProps<"/quan-ly/tai-khoan"
             <ActionForm action={createAccountAction} className="mt-4 space-y-3" resetOnSuccess>
               <div><label className="label">Chức vụ</label><select name="role" className="input" required defaultValue="">{[<option key="" value="" disabled>— Chọn —</option>, ...roleOptions]}</select></div>
               <div><label className="label">Lớp (bắt buộc với Sao đỏ, Lớp trưởng)</label><select name="classId" className="input" defaultValue=""><option value="">— Không —</option>{classOptions}</select></div>
+              <CampusSelect campuses={campuses} {...campusField} />
               <div><label className="label">Tên đăng nhập</label><input name="username" className="input" placeholder="Tự sinh" /></div>
               <div><label className="label">Mật khẩu</label><input name="password" className="input" placeholder="Tự sinh" /></div>
               <div><label className="label">Họ tên</label><input name="fullName" className="input" /></div>

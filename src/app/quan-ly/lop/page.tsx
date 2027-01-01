@@ -1,10 +1,11 @@
 import { asc } from "drizzle-orm";
 import { db, schema } from "@/db";
 import ActionForm, { InlineAction, SubmitButton } from "@/components/ActionForm";
+import CampusSelect from "@/components/CampusSelect";
 import { PageHeader } from "@/components/ui";
 import { deleteGiftedAction, promoteClassesAction, saveClassAction, saveGiftedAction } from "@/app/actions/admin";
 import { requireAdmin } from "@/lib/auth";
-import { classList, groupByGrade } from "@/lib/queries";
+import { campusList, classList, groupByGrade } from "@/lib/queries";
 import { gradesOf, requireSchool } from "@/lib/tenant";
 
 export const metadata = { title: "Quản lý lớp" };
@@ -14,7 +15,7 @@ export default async function ClassesPage() {
   const school = await requireSchool();
   const grades = gradesOf(school);
   const label = school.groupLabel;
-  const [classes, gifted] = await Promise.all([classList(false), db.select().from(schema.giftedClasses).orderBy(asc(schema.giftedClasses.name))]);
+  const [classes, campuses, gifted] = await Promise.all([classList(false), campusList(), db.select().from(schema.giftedClasses).orderBy(asc(schema.giftedClasses.name))]);
   const giftedOptions = gifted.map((g) => <option key={g.id} value={g.id}>{g.name}</option>);
   const active = classes.filter((c) => c.isActive);
   const inactive = classes.filter((c) => !c.isActive);
@@ -43,6 +44,7 @@ export default async function ClassesPage() {
                         <select name="giftedClassId" defaultValue={c.giftedClassId} className="input-sm">{giftedOptions}</select>
                       </div>
                       <input name="identifier" defaultValue={c.identifier} className="input-sm" placeholder="Định danh" />
+                      <CampusSelect campuses={campuses} value={c.campusId} className="input-sm" />
                       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="isActive" value="off" /> Ngừng hoạt động</label>
                       <SubmitButton className="btn-primary btn-sm w-full">Lưu</SubmitButton>
                     </ActionForm>
@@ -58,7 +60,7 @@ export default async function ClassesPage() {
                 {inactive.map((c) => (
                   <ActionForm key={c.id} action={saveClassAction} className="inline">
                     <input type="hidden" name="id" value={c.id} /><input type="hidden" name="grade" value={c.grade} />
-                    <input type="hidden" name="giftedClassId" value={c.giftedClassId} /><input type="hidden" name="identifier" value={c.identifier} />
+                    <input type="hidden" name="giftedClassId" value={c.giftedClassId} /><input type="hidden" name="identifier" value={c.identifier} /><input type="hidden" name="campusId" value={c.campusId ?? ""} />
                     <SubmitButton className="btn-outline btn-sm">{c.name} ({c.identifier}) · Kích hoạt lại</SubmitButton>
                   </ActionForm>
                 ))}
@@ -74,6 +76,7 @@ export default async function ClassesPage() {
                 <div><label className="label">Khối</label><select name="grade" className="input">{grades.map((g) => <option key={g}>{g}</option>)}</select></div>
                 <div><label className="label">{label}</label><select name="giftedClassId" className="input">{giftedOptions}</select></div>
               </div>
+              <CampusSelect campuses={campuses} />
               <div><label className="label">Định danh (dùng trong file TKB)</label><input name="identifier" className="input" placeholder="VD: 10T" required /></div>
               <fieldset className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm">
                 <legend className="text-xs font-semibold text-slate-500">Tạo luôn tài khoản cho lớp?</legend>

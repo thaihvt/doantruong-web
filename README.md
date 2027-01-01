@@ -40,6 +40,16 @@ Quy tắc giữ nguyên như hệ thống cũ: điểm tuần = tổng điểm t
 
 **Quay lại web cũ** mà không mất dữ liệu nhập sau khi nâng cấp (chỉ khi mới có một trường): `node scripts/old-web-mode.mjs on`, rồi chạy mã nguồn cũ. Trước khi dùng lại bản mới: `node scripts/old-web-mode.mjs off`.
 
+### Trường có phân hiệu
+
+Trường có cơ sở ở nơi khác thì quản trị viên của trường vào *Quản lý › Thông tin trường › Phân hiệu* để thêm. Trường chỉ có một cơ sở thì bỏ qua, các trang khác không đổi.
+
+- Lớp chọn cơ sở khi thêm hoặc sửa. Hai cơ sở được phép có lớp trùng tên (10 A1 và 10 A1 (Phân hiệu …)). Đổi cơ sở của lớp thì thời khóa biểu của lớp đi theo.
+- Mỗi cơ sở có file mẫu, ngày áp dụng và các phiên bản thời khóa biểu riêng. Trang xem theo giáo viên gộp tiết ở mọi cơ sở.
+- Người phụ trách: tạo tài khoản *Quản lý thời khóa biểu* rồi chọn nơi phụ trách. Tài khoản đó chỉ xem file mẫu, nhập và xóa được thời khóa biểu của nơi mình.
+- Phân công sao đỏ tự động không đưa sao đỏ sang cơ sở khác. Xếp hạng thi đua hiện vẫn tính chung cả trường.
+- Trong CSDL, `campus_id` để trống nghĩa là cơ sở chính.
+
 ### Khi đã có tên miền
 
 Đặt `ROOT_DOMAIN=tenmien.vn` và `COOKIE_SECURE=true`, khởi động lại web, rồi trỏ tên miền:

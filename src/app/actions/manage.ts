@@ -1,9 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { eq, ne } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
+import { pickCampus } from "@/lib/campus";
 import { PostStatus, Role } from "@/lib/constants";
 import { isValidDate, today } from "@/lib/dates";
 import { toInt } from "@/lib/queries";
@@ -13,7 +14,7 @@ import {
   deleteRank, saveRankMonth, saveRankSemester, saveRankWeek, saveRankYear, updateWeekScores,
 } from "@/lib/services/ranking";
 import { generateAssignment, saveAssignment } from "@/lib/services/redstar";
-import { importTimetable } from "@/lib/services/timetable";
+import { importTimetable, inCampus } from "@/lib/services/timetable";
 import type { ActionState } from "@/components/ActionForm";
 
 const S = schema;
@@ -43,21 +44,23 @@ const ids = (fd: FormData, k: string) => fd.getAll(k).map((v) => toInt(v)).filte
 
 /* ================================================================ TKB */
 export const uploadTimetableAction = wrap(async (fd) => {
-  await need(Role.ADMIN, Role.TIMETABLE_MANAGER);
+  const me = await need(Role.ADMIN, Role.TIMETABLE_MANAGER);
+  const campus = await pickCampus(me, fd.get("campusId"));
   const file = fd.get("file");
   const applyDate = String(fd.get("applyDate") ?? "");
   if (!isValidDate(applyDate)) return { error: "Hãy chọn ngày áp dụng." };
   if (!(file instanceof File) || !file.size) return { error: "Hãy chọn file Excel." };
   if (file.size > 5 * 1024 * 1024) return { error: "File quá lớn (tối đa 5MB)." };
-  const n = await importTimetable(await file.arrayBuffer(), applyDate);
-  return ok(`Đã nhập ${n} tiết học, áp dụng từ ngày ${applyDate.split("-").reverse().join("/")}.`, "/thoi-khoa-bieu", "/quan-ly/thoi-khoa-bieu");
+  const n = await importTimetable(await file.arrayBuffer(), applyDate, campus);
+  return ok(`Đã nhập ${n} tiết học${campus ? ` cho ${campus.name}` : ""}, áp dụng từ ngày ${applyDate.split("-").reverse().join("/")}.`, "/thoi-khoa-bieu", "/quan-ly/thoi-khoa-bieu");
 });
 
 export const deleteTimetableAction = wrap(async (fd) => {
-  await need(Role.ADMIN, Role.TIMETABLE_MANAGER);
+  const me = await need(Role.ADMIN, Role.TIMETABLE_MANAGER);
+  const campus = await pickCampus(me, fd.get("campusId"));
   const d = String(fd.get("applyDate") ?? "");
   if (!isValidDate(d)) return { error: "Thiếu ngày áp dụng." };
-  await db.delete(S.timetables).where(eq(S.timetables.applyFromDate, d));
+  await db.delete(S.timetables).where(and(inCampus(campus?.id ?? null), eq(S.timetables.applyFromDate, d)));
   return ok("Đã xóa thời khóa biểu.", "/thoi-khoa-bieu", "/quan-ly/thoi-khoa-bieu");
 });
 

@@ -53,6 +53,15 @@ export const platformAdmins = pgTable("platform_admins", {
 const schoolId = () => integer("school_id").notNull().default(sql`nullif(current_setting('app.school_id', true), '')::int`)
   .references(() => schools.id);
 
+/** Phân hiệu đặt ở nơi khác, thuộc cùng một trường. Nơi nào ghi campusId = null nghĩa là cơ sở chính. */
+export const campuses = pgTable("campuses", {
+  id: serial("id").primaryKey(),
+  schoolId: schoolId(),
+  name: varchar("name", { length: 100 }).notNull(),
+  address: varchar("address", { length: 300 }).notNull().default(""),
+}, (t) => [uniqueIndex("campuses_name_uniq").on(t.schoolId, t.name)]);
+const campusId = () => integer("campus_id").references(() => campuses.id);
+
 /** GIFTED_CLASS – hệ chuyên */
 export const giftedClasses = pgTable("gifted_classes", {
   id: serial("id").primaryKey(),
@@ -67,9 +76,10 @@ export const classes = pgTable("classes", {
   identifier: varchar("identifier", { length: 50 }).notNull(),
   grade: smallint("grade").notNull(),
   giftedClassId: integer("gifted_class_id").notNull().references(() => giftedClasses.id),
+  campusId: campusId(),
   isActive: boolean("is_active").notNull().default(true),
 }, (t) => [
-  uniqueIndex("classes_active_uniq").on(t.schoolId, t.grade, t.giftedClassId).where(sql`${t.isActive}`),
+  uniqueIndex("classes_active_uniq").on(t.schoolId, sql`coalesce(${t.campusId}, 0)`, t.grade, t.giftedClassId).where(sql`${t.isActive}`),
 ]);
 
 /** USERS – tài khoản. isActive=false tương ứng STATUS=1 (khóa) ở hệ thống cũ */
@@ -80,6 +90,8 @@ export const users = pgTable("users", {
   passwordHash: varchar("password_hash", { length: 200 }).notNull(),
   role: smallint("role").notNull(),
   classId: integer("class_id").references(() => classes.id, { onDelete: "set null" }),
+  /** Người phụ trách một phân hiệu: chỉ làm được trong phân hiệu đó */
+  campusId: campusId(),
   fullName: varchar("full_name", { length: 100 }).notNull().default(""),
   phone: varchar("phone", { length: 20 }).notNull().default(""),
   email: varchar("email", { length: 100 }).notNull().default(""),
@@ -254,6 +266,8 @@ export const timetables = pgTable("timetables", {
   schoolId: schoolId(),
   classId: integer("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
   teacherId: integer("teacher_id").references(() => teachers.id, { onDelete: "set null" }),
+  /** Luôn bằng phân hiệu của lớp; mỗi phân hiệu có các đợt áp dụng riêng */
+  campusId: campusId(),
   subject: varchar("subject", { length: 50 }).notNull().default(""),
   slot: smallint("slot").notNull(),
   day: smallint("day").notNull(),
@@ -261,7 +275,7 @@ export const timetables = pgTable("timetables", {
   isAfternoon: boolean("is_afternoon").notNull().default(false),
   isOddWeek: boolean("is_odd_week"),
   isAdditional: smallint("is_additional").notNull().default(0),
-}, (t) => [index("timetables_apply").on(t.schoolId, t.applyFromDate)]);
+}, (t) => [index("timetables_apply").on(t.schoolId, t.campusId, t.applyFromDate)]);
 
 /** NEWSLETTERS – bài viết. status: 0 đã đăng, 1 ẩn/từ chối, 2 chờ duyệt */
 export const posts = pgTable("posts", {
@@ -279,5 +293,6 @@ export const posts = pgTable("posts", {
 });
 
 export type School = typeof schools.$inferSelect;
+export type Campus = typeof campuses.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type SchoolClass = typeof classes.$inferSelect;

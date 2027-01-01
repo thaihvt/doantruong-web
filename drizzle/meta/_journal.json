@@ -29,6 +29,13 @@
       "when": 1798740335113,
       "tag": "0003_hvt_logo_address",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798767284631,
+      "tag": "0004_campuses",
+      "breakpoints": true
     }
   ]
 }

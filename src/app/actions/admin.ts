@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { and, count, eq, gte, ne, sql } from "drizzle-orm";
+import { and, count, eq, gte, isNull, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getCurrentUser, hashPassword } from "@/lib/auth";
 import { ROLE_NAMES, Role } from "@/lib/constants";
@@ -39,6 +39,9 @@ function wrap(fn: (fd: FormData) => Promise<ActionState>) {
   };
 }
 
+/** Phân hiệu mà tài khoản phụ trách. Các chức vụ khác thuộc cả trường, hoặc theo lớp. */
+const campusFor = (role: number, fd: FormData) => (role === Role.TIMETABLE_MANAGER ? toInt(fd.get("campusId")) : null);
+
 /* ================================================================ TÀI KHOẢN */
 export const suggestUsernameAction = wrap(async (fd) => {
   await admin();
@@ -75,7 +78,7 @@ export const createAccountAction = wrap(async (fd) => {
   const password = str(fd, "password", 100) || randomPassword();
   if (password.length < 6) return { error: "Mật khẩu phải có ít nhất 6 ký tự." };
   await db.insert(S.users).values({
-    username, role, classId, passwordHash: await hashPassword(password),
+    username, role, classId, campusId: campusFor(role, fd), passwordHash: await hashPassword(password),
     fullName: str(fd, "fullName", 100), phone: str(fd, "phone", 20), email: str(fd, "email", 100),
   });
   return ok(`Đã tạo tài khoản "${username}" với mật khẩu: ${password}`, "/quan-ly/tai-khoan");
@@ -88,7 +91,7 @@ export const updateAccountAction = wrap(async (fd) => {
   if (!id || !role || !ROLE_NAMES[role]) return { error: "Thiếu thông tin." };
   if (id === me.id && role !== Role.ADMIN) return { error: "Bạn không thể tự bỏ quyền quản trị của mình." };
   await db.update(S.users).set({
-    role, classId: toInt(fd.get("classId")), fullName: str(fd, "fullName", 100), phone: str(fd, "phone", 20), email: str(fd, "email", 100),
+    role, classId: toInt(fd.get("classId")), campusId: campusFor(role, fd), fullName: str(fd, "fullName", 100), phone: str(fd, "phone", 20), email: str(fd, "email", 100),
   }).where(eq(S.users.id, id));
   return ok("Thông tin sửa thành công!", "/quan-ly/tai-khoan");
 });
@@ -170,6 +173,7 @@ export const deleteGiftedAction = wrap(async (fd) => {
 export const saveClassAction = wrap(async (fd) => {
   await admin();
   const id = toInt(fd.get("id"));
+  const campusId = toInt(fd.get("campusId"));
   const grade = toInt(fd.get("grade"));
   const giftedClassId = toInt(fd.get("giftedClassId"));
   const identifier = str(fd, "identifier", 50);
@@ -178,13 +182,17 @@ export const saveClassAction = wrap(async (fd) => {
   if (!identifier) return { error: "Hãy nhập tên định danh cho lớp." };
   const isActive = fd.get("isActive") !== "off";
   const dup = await db.query.classes.findFirst({
-    where: and(eq(S.classes.isActive, true), id ? ne(S.classes.id, id) : undefined,
+    where: and(eq(S.classes.isActive, true), campusId ? eq(S.classes.campusId, campusId) : isNull(S.classes.campusId), id ? ne(S.classes.id, id) : undefined,
       sql`(lower(${S.classes.identifier}) = ${identifier.toLowerCase()} or (${S.classes.grade} = ${grade} and ${S.classes.giftedClassId} = ${giftedClassId}))`),
   });
   if (dup && isActive) return { error: "Lớp hoặc tên định danh này đã tồn tại với một lớp đang hoạt động." };
-  if (id) await db.update(S.classes).set({ grade, giftedClassId, identifier, isActive }).where(eq(S.classes.id, id));
+  if (id) await db.transaction(async (tx) => {
+    await tx.update(S.classes).set({ grade, giftedClassId, identifier, isActive, campusId }).where(eq(S.classes.id, id));
+    // Chuyển lớp sang phân hiệu khác thì thời khóa biểu đã nhập của lớp đi theo
+    await tx.update(S.timetables).set({ campusId }).where(and(eq(S.timetables.classId, id), sql`${S.timetables.campusId} is distinct from ${campusId}::int`));
+  });
   if (id) return ok("Đã cập nhật lớp.", "/quan-ly/lop");
-  const [created] = await db.insert(S.classes).values({ grade, giftedClassId, identifier }).returning({ id: S.classes.id });
+  const [created] = await db.insert(S.classes).values({ grade, giftedClassId, identifier, campusId }).returning({ id: S.classes.id });
   // Như web cũ: tùy chọn tạo luôn 1 tài khoản Lớp trưởng và 2 tài khoản Sao đỏ cho lớp mới
   const wanted: number[] = [];
   if (fd.get("makeMonitor")) wanted.push(Role.MONITOR);
@@ -213,12 +221,38 @@ export const promoteClassesAction = wrap(async () => {
       // tạo lớp mới cho khối trên để không làm sai lịch sử xếp hạng cũ
       await tx.update(S.classes).set({ isActive: false }).where(eq(S.classes.id, c.id));
       const [n] = await tx.insert(S.classes).values({
-        grade: c.grade + 1, giftedClassId: c.giftedClassId, identifier: c.identifier.replace(new RegExp(`^${c.grade}`), String(c.grade + 1)),
+        grade: c.grade + 1, giftedClassId: c.giftedClassId, campusId: c.campusId, identifier: c.identifier.replace(new RegExp(`^${c.grade}`), String(c.grade + 1)),
       }).returning();
       await tx.update(S.users).set({ classId: n.id }).where(eq(S.users.classId, c.id));
     }
   });
   return ok(`Đã lên lớp, khối ${maxGrade} cũ ngừng hoạt động. Hãy thêm các lớp ${minGrade} mới.`, "/quan-ly/lop");
+});
+
+/* ================================================================ PHÂN HIỆU */
+export const saveCampusAction = wrap(async (fd) => {
+  await admin();
+  const id = toInt(fd.get("id"));
+  const v = { name: str(fd, "name", 100), address: str(fd, "address", 300) };
+  if (!v.name) return { error: "Hãy nhập tên phân hiệu." };
+  const dup = await db.query.campuses.findFirst({ where: and(sql`lower(${S.campuses.name}) = lower(${v.name})`, id ? ne(S.campuses.id, id) : undefined) });
+  if (dup) return { error: "Đã có phân hiệu tên này." };
+  if (id) await db.update(S.campuses).set(v).where(eq(S.campuses.id, id));
+  else await db.insert(S.campuses).values(v);
+  return ok(id ? "Đã lưu phân hiệu." : "Đã thêm phân hiệu. Hãy thêm lớp cho phân hiệu ở mục Quản lý → Lớp.", "/quan-ly/truong");
+});
+
+export const deleteCampusAction = wrap(async (fd) => {
+  await admin();
+  const id = toInt(fd.get("id"));
+  if (!id) return { error: "Thiếu thông tin." };
+  const [[c], [u]] = await Promise.all([
+    db.select({ n: count() }).from(S.classes).where(eq(S.classes.campusId, id)),
+    db.select({ n: count() }).from(S.users).where(eq(S.users.campusId, id)),
+  ]);
+  if (c.n || u.n) return { error: `Chưa xóa được: phân hiệu còn ${c.n} lớp (kể cả lớp cũ) và ${u.n} tài khoản phụ trách.` };
+  await db.delete(S.campuses).where(eq(S.campuses.id, id));
+  return ok("Đã xóa phân hiệu.", "/quan-ly/truong");
 });
 
 /* ================================================================ NĂM HỌC */

@@ -3,7 +3,7 @@ import { db, schema } from "@/db";
 import TimetableGrid from "@/components/TimetableGrid";
 import { AutoSubmitSelect, Empty, PageHeader, Tabs } from "@/components/ui";
 import { fmtDate, isValidDate } from "@/lib/dates";
-import { classList, groupByGrade, toInt } from "@/lib/queries";
+import { classGroups, classList, toInt } from "@/lib/queries";
 import { applyDates, currentApplyDate } from "@/lib/services/timetable";
 import { requireView } from "@/lib/auth";
 
@@ -12,10 +12,12 @@ export const metadata = { title: "Thời khóa biểu lớp" };
 export default async function ClassTimetable(props: PageProps<"/thoi-khoa-bieu">) {
   await requireView("/thoi-khoa-bieu");
   const sp = await props.searchParams;
-  const [classes, dates, cur] = await Promise.all([classList(), applyDates(), currentApplyDate()]);
-  const apply = isValidDate(sp.ngay) && dates.includes(sp.ngay) ? sp.ngay : cur;
+  const classes = await classList();
   const classId = toInt(sp.lop);
   const cls = classes.find((c) => c.id === classId);
+  const campusId = cls?.campusId ?? null;
+  const [dates, cur] = await Promise.all([applyDates(campusId), currentApplyDate(campusId)]);
+  const apply = isValidDate(sp.ngay) && dates.includes(sp.ngay) ? sp.ngay : cur;
 
   const entries = cls && apply
     ? (await db.select({ t: schema.timetables, teacher: schema.teachers.fullName, tid: schema.teachers.identifier })
@@ -33,11 +35,11 @@ export default async function ClassTimetable(props: PageProps<"/thoi-khoa-bieu">
         <form className="card card-pad mb-6 flex flex-wrap items-end gap-4">
           <div>
             <label className="label">Lớp</label>
-            <AutoSubmitSelect name="lop" defaultValue={cls?.id ?? ""} className="input w-56">
+            <AutoSubmitSelect name="lop" defaultValue={cls?.id ?? ""} className="input w-72 max-w-full">
               <option value="">— Chọn lớp —</option>
-              {groupByGrade(classes).map(([grade, list]) => (
-                <optgroup key={grade} label={`Khối ${grade}`}>
-                  {list.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {classGroups(classes).map(({ label, items }) => (
+                <optgroup key={label} label={label}>
+                  {items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </optgroup>
               ))}
             </AutoSubmitSelect>
