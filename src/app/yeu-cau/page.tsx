@@ -4,9 +4,10 @@ import ActionForm, { InlineAction, SubmitButton } from "@/components/ActionForm"
 import { AutoSubmitSelect, Empty, PageHeader } from "@/components/ui";
 import { cancelRequestAction, createRequestAction, handleRequestAction } from "@/app/actions/emulation";
 import { requireUser } from "@/lib/auth";
+import { inScope, isAdminRole } from "@/lib/campus";
 import { REQUEST_STATUS_NAMES, RequestStatus, Role } from "@/lib/constants";
 import { fmtDate, isValidDate, today } from "@/lib/dates";
-import { classList, classNameMap, toInt } from "@/lib/queries";
+import { classAt, classList, classNameMap, toInt } from "@/lib/queries";
 
 export const metadata = { title: "Yêu cầu sửa vi phạm" };
 const S = schema;
@@ -14,23 +15,24 @@ const S = schema;
 const statusBadge = (s: number) => <span className={s === 0 ? "badge-amber" : s === 2 ? "badge-green" : "badge-red"}>{REQUEST_STATUS_NAMES[s]}</span>;
 
 export default async function RequestsPage(props: PageProps<"/yeu-cau">) {
-  const me = await requireUser(Role.ADMIN, Role.MONITOR);
+  const me = await requireUser(Role.ADMIN, Role.CAMPUS_ADMIN, Role.MONITOR);
   const sp = await props.searchParams;
   const names = await classNameMap();
-  const isAdmin = me.role === Role.ADMIN;
+  const isAdmin = isAdminRole(me);
   const status = sp.tt === "all" ? null : sp.tt != null && ["0", "1", "2"].includes(String(sp.tt)) ? Number(sp.tt) : isAdmin ? RequestStatus.PENDING : null;
 
   // Bộ lọc như web cũ: lớp, ngày vi phạm, người yêu cầu
   const fClass = isAdmin ? toInt(sp.lop) : null;
   const fDate = isAdmin && isValidDate(sp.ngay) ? sp.ngay : null;
   const fBy = isAdmin ? String(sp.nguoi ?? "").trim().slice(0, 50) : "";
-  const classes = isAdmin ? await classList() : [];
+  const classes = isAdmin ? (await classList()).filter((c) => inScope(me, c.campusId)) : [];
   const requests = await db.select({
     q: S.changeRequests, date: S.violationRecords.date, classId: S.violationRecords.classId, description: S.violations.description,
   }).from(S.changeRequests)
     .innerJoin(S.violationRecords, eq(S.changeRequests.recordId, S.violationRecords.id))
     .innerJoin(S.violations, eq(S.violationRecords.violationId, S.violations.id))
     .where(and(status != null ? eq(S.changeRequests.status, status) : undefined, isAdmin ? undefined : eq(S.changeRequests.createdBy, me.username),
+      isAdmin && me.campusId ? classAt(S.violationRecords.classId, me.campusId) : undefined,
       fClass ? eq(S.violationRecords.classId, fClass) : undefined, fDate ? eq(S.violationRecords.date, fDate) : undefined,
       fBy ? ilike(S.changeRequests.createdBy, `%${fBy.replace(/[%_\\]/g, "")}%`) : undefined))
     .orderBy(desc(S.changeRequests.id)).limit(200);

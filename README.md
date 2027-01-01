@@ -46,8 +46,11 @@ Trường có cơ sở ở nơi khác thì quản trị viên của trường v�
 
 - Lớp chọn cơ sở khi thêm hoặc sửa. Hai cơ sở được phép có lớp trùng tên (10 A1 và 10 A1 (Phân hiệu …)). Đổi cơ sở của lớp thì thời khóa biểu của lớp đi theo.
 - Mỗi cơ sở có file mẫu, ngày áp dụng và các phiên bản thời khóa biểu riêng. Trang xem theo giáo viên gộp tiết ở mọi cơ sở.
-- Người phụ trách: tạo tài khoản *Quản lý thời khóa biểu* rồi chọn nơi phụ trách. Tài khoản đó chỉ xem file mẫu, nhập và xóa được thời khóa biểu của nơi mình.
-- Phân công sao đỏ tự động không đưa sao đỏ sang cơ sở khác. Xếp hạng thi đua hiện vẫn tính chung cả trường.
+- **Quản trị phân hiệu:** quản trị viên của trường tạo ở *Quản lý › Tài khoản*, chọn chức vụ này và nơi phụ trách. Người đó quản lý lớp, tài khoản, thời khóa biểu, phân công sao đỏ, chấm điểm, duyệt yêu cầu và xếp hạng của riêng nơi mình.
+- Dùng chung cả trường, chỉ quản trị viên của trường sửa: nội quy, năm học, thời gian chấm, thông tin trường, danh sách phân hiệu và tài khoản quản trị. Danh sách giáo viên cũng dùng chung nhưng quản trị phân hiệu sửa được. Bài viết của quản trị phân hiệu chờ quản trị viên của trường duyệt.
+- Phân công sao đỏ, chấm điểm, xếp hạng (tuần, tháng, học kỳ, năm) và lên lớp cuối năm làm riêng ở từng nơi.
+- Tài khoản *Quản lý thời khóa biểu* và *Nhóm tổng hợp điểm* chọn được một nơi phụ trách, để trống là cả trường.
+- **Viết trang hoặc thao tác mới:** `requireAdmin()` không cho quản trị phân hiệu vào. Muốn cho vào thì dùng `requireAnyAdmin()` và tự giới hạn theo `me.campusId` (`src/lib/campus.ts`).
 - Trong CSDL, `campus_id` để trống nghĩa là cơ sở chính.
 
 ### Khi đã có tên miền

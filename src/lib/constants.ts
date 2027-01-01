@@ -5,6 +5,8 @@ export const Role = {
   MONITOR: 4,
   SUMMARY_GROUP: 5,
   CLUB_LEADER: 6,
+  /** Quyền như quản trị viên nhưng chỉ trong một phân hiệu. Là chức vụ riêng để trang nào chưa cho phép rõ ràng thì mặc định không vào được. */
+  CAMPUS_ADMIN: 7,
 } as const;
 export type RoleId = (typeof Role)[keyof typeof Role];
 
@@ -15,6 +17,7 @@ export const ROLE_NAMES: Record<number, string> = {
   4: "Lớp trưởng",
   5: "Nhóm tổng hợp điểm",
   6: "Chủ nhiệm CLB",
+  7: "Quản trị phân hiệu",
 };
 
 export const DAY_NAMES: Record<number, string> = {

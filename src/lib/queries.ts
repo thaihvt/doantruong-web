@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq, sql, type AnyColumn } from "drizzle-orm";
 import { db, schema } from "@/db";
 
 const S = schema;
@@ -23,6 +23,11 @@ export async function classNameMap() {
 }
 
 export const MAIN_CAMPUS = "Cơ sở chính";
+/** Cột phân hiệu đúng bằng `campusId`, null là cơ sở chính */
+export const campusIs = (col: AnyColumn, campusId: number | null) => sql`${col} is not distinct from ${campusId}::int`;
+/** Cột lớp thuộc các lớp (kể cả lớp cũ) của một phân hiệu */
+export const classAt = (col: AnyColumn, campusId: number | null) =>
+  sql`${col} in (select c.id from classes c where c.campus_id is not distinct from ${campusId}::int)`;
 export const campusList = () => db.select().from(S.campuses).orderBy(asc(S.campuses.name));
 
 /** Nhóm lớp để chọn: theo khối, và theo phân hiệu trước nếu trường có phân hiệu */

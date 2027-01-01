@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
-import { RequestStatus, Role } from "@/lib/constants";
+import { classInScope, isAdminRole } from "@/lib/campus";
+import { RequestStatus } from "@/lib/constants";
 import { isValidDate } from "@/lib/dates";
 import { toInt } from "@/lib/queries";
 import { addHistory, canRequestChange, checkCanGrade, yearIdForDate } from "@/lib/services/emulation";
@@ -93,14 +94,17 @@ export async function cancelRequestAction(_: ActionState, fd: FormData): Promise
   const r = await db.query.changeRequests.findFirst({ where: eq(S.changeRequests.id, id) });
   if (!r) return { error: "Yêu cầu thay đổi này đã được hủy." };
   if (r.status !== RequestStatus.PENDING) return { error: "Không thể hủy yêu cầu đã được xử lý." };
-  if (r.createdBy !== me.username && me.role !== Role.ADMIN) return { error: "Bạn không có quyền." };
+  if (r.createdBy !== me.username) {
+    const rec = await db.query.violationRecords.findFirst({ where: eq(S.violationRecords.id, r.recordId) });
+    if (!isAdminRole(me) || !rec || !(await classInScope(me, rec.classId))) return { error: "Bạn không có quyền." };
+  }
   await db.delete(S.changeRequests).where(eq(S.changeRequests.id, id));
   return done("Đã hủy yêu cầu.");
 }
 
 export async function handleRequestAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (me?.role !== Role.ADMIN) return { error: "Bạn không có quyền duyệt yêu cầu." };
+  if (!me || !isAdminRole(me)) return { error: "Bạn không có quyền duyệt yêu cầu." };
   const id = toInt(fd.get("id"));
   const accept = fd.get("decision") === "accept";
   if (!id) return { error: "Thiếu yêu cầu." };
@@ -108,9 +112,10 @@ export async function handleRequestAction(_: ActionState, fd: FormData): Promise
     await db.transaction(async (tx) => {
       const r = await tx.query.changeRequests.findFirst({ where: eq(S.changeRequests.id, id) });
       if (!r || r.status !== RequestStatus.PENDING) throw new Error("Yêu cầu đã được xử lý.");
+      const rec = await tx.query.violationRecords.findFirst({ where: eq(S.violationRecords.id, r.recordId) });
+      if (!rec) throw new Error("Bản ghi vi phạm không còn.");
+      if (!(await classInScope(me, rec.classId))) throw new Error("Lớp này không thuộc phân hiệu bạn phụ trách.");
       if (accept) {
-        const rec = await tx.query.violationRecords.findFirst({ where: eq(S.violationRecords.id, r.recordId) });
-        if (!rec) throw new Error("Bản ghi vi phạm không còn.");
         if (rec.weekId) throw new Error("Ngày này đã được xếp hạng, không thể thay đổi.");
         await tx.update(S.violationRecords).set({
           quantity: r.quantityNew, isActive: r.quantityNew > 0,
@@ -130,7 +135,7 @@ export async function handleRequestAction(_: ActionState, fd: FormData): Promise
 /** Quản trị viên sửa một lỗi vi phạm ngay trên trang Danh sách vi phạm: đổi lỗi, số lần, ghi chú (số lần 0 = xóa). */
 export async function adminEditRecordAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const me = await getCurrentUser();
-  if (me?.role !== Role.ADMIN) return { error: "Chỉ quản trị viên mới được sửa vi phạm." };
+  if (!me || !isAdminRole(me)) return { error: "Chỉ quản trị viên mới được sửa vi phạm." };
   const id = toInt(fd.get("id"));
   const violationId = toInt(fd.get("violationId"));
   const quantity = Number(fd.get("quantity"));
@@ -139,6 +144,7 @@ export async function adminEditRecordAction(_: ActionState, fd: FormData): Promi
   if (!Number.isInteger(quantity) || quantity < 0 || quantity > 100) return { error: "Số lần không hợp lệ (0–100)." };
   const rec = await db.query.violationRecords.findFirst({ where: eq(S.violationRecords.id, id) });
   if (!rec) return { error: "Không tìm thấy lỗi vi phạm." };
+  if (!(await classInScope(me, rec.classId))) return { error: "Lớp này không thuộc phân hiệu bạn phụ trách." };
   if (rec.weekId) return { error: "Ngày này đã được xếp hạng tuần. Muốn sửa, hãy xóa xếp hạng tuần đó trước (Quản lý → Xếp hạng thi đua)." };
   const vio = await db.query.violations.findFirst({ where: eq(S.violations.id, violationId) });
   if (!vio) return { error: "Lỗi vi phạm không hợp lệ." };

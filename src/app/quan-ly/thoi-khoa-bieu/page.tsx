@@ -14,7 +14,7 @@ import { inCampus } from "@/lib/services/timetable";
 export const metadata = { title: "Cập nhật thời khóa biểu" };
 
 export default async function ManageTimetable() {
-  const me = await requireUser(Role.ADMIN, Role.TIMETABLE_MANAGER);
+  const me = await requireUser(Role.ADMIN, Role.CAMPUS_ADMIN, Role.TIMETABLE_MANAGER);
   const S = schema;
   const campuses = await campusList();
   const mine = campuses.find((c) => c.id === me.campusId); // người phụ trách một phân hiệu chỉ thấy phân hiệu đó

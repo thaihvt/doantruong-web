@@ -14,7 +14,7 @@ export const metadata = { title: "Quản lý bài viết" };
 const S = schema;
 
 export default async function ManagePosts(props: PageProps<"/quan-ly/bai-viet">) {
-  const me = await requireUser(Role.ADMIN, Role.CLUB_LEADER);
+  const me = await requireUser(Role.ADMIN, Role.CAMPUS_ADMIN, Role.CLUB_LEADER);
   const sp = await props.searchParams;
   const isAdmin = me.role === Role.ADMIN;
   const st = ["0", "1", "2"].includes(String(sp.tt)) ? Number(sp.tt) : null;

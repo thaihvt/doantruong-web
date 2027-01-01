@@ -3,7 +3,7 @@
  * Tên bảng cũ ghi ở chú thích từng bảng.
  */
 import {
-  boolean, date, doublePrecision, index, integer, pgTable, serial, smallint, text, time, timestamp, uniqueIndex, varchar,
+  boolean, check, date, doublePrecision, index, integer, pgTable, serial, smallint, text, time, timestamp, uniqueIndex, varchar,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -97,7 +97,11 @@ export const users = pgTable("users", {
   email: varchar("email", { length: 100 }).notNull().default(""),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex("users_username_uniq").on(t.schoolId, t.username)]);
+}, (t) => [
+  uniqueIndex("users_username_uniq").on(t.schoolId, t.username),
+  /** Quản trị phân hiệu (7) không bao giờ được thiếu phân hiệu, vì để trống nghĩa là cả trường */
+  check("users_campus_admin", sql`${t.role} <> 7 or ${t.campusId} is not null`),
+]);
 
 /** TEACHERS */
 export const teachers = pgTable("teachers", {
@@ -127,33 +131,37 @@ export const semesters = pgTable("semesters", {
   id: serial("id").primaryKey(),
   schoolId: schoolId(),
   yearId: integer("year_id").notNull().references(() => schoolYears.id, { onDelete: "cascade" }),
+  /** Mỗi phân hiệu xếp hạng riêng: tuần, tháng, học kỳ của nơi nào thì chỉ gồm lớp nơi đó */
+  campusId: campusId(),
   semester: smallint("semester").notNull(),
   rankedInYear: boolean("ranked_in_year").notNull().default(false),
   history: text("history").notNull().default(""),
   createdAt: date("created_at").notNull().defaultNow(),
-}, (t) => [uniqueIndex("semesters_uniq").on(t.yearId, t.semester)]);
+}, (t) => [uniqueIndex("semesters_uniq").on(t.yearId, sql`coalesce(${t.campusId}, 0)`, t.semester)]);
 
 /** SCHOOL_MONTHS – tháng xếp hạng gom nhiều tuần */
 export const months = pgTable("months", {
   id: serial("id").primaryKey(),
   schoolId: schoolId(),
   yearId: integer("year_id").notNull().references(() => schoolYears.id, { onDelete: "cascade" }),
+  campusId: campusId(),
   semesterId: integer("semester_id").references(() => semesters.id, { onDelete: "set null" }),
   month: smallint("month").notNull(),
   history: text("history").notNull().default(""),
   createdAt: date("created_at").notNull().defaultNow(),
-}, (t) => [uniqueIndex("months_uniq").on(t.yearId, t.month)]);
+}, (t) => [uniqueIndex("months_uniq").on(t.yearId, sql`coalesce(${t.campusId}, 0)`, t.month)]);
 
 /** SCHOOL_WEEKS – tuần xếp hạng gom nhiều ngày chấm */
 export const weeks = pgTable("weeks", {
   id: serial("id").primaryKey(),
   schoolId: schoolId(),
   yearId: integer("year_id").notNull().references(() => schoolYears.id, { onDelete: "cascade" }),
+  campusId: campusId(),
   monthId: integer("month_id").references(() => months.id, { onDelete: "set null" }),
   week: smallint("week").notNull(),
   history: text("history").notNull().default(""),
   createdAt: date("created_at").notNull().defaultNow(),
-}, (t) => [uniqueIndex("weeks_uniq").on(t.yearId, t.week)]);
+}, (t) => [uniqueIndex("weeks_uniq").on(t.yearId, sql`coalesce(${t.campusId}, 0)`, t.week)]);
 
 /** SCHOOL_RANK_WEEKS */
 export const rankWeeks = pgTable("rank_weeks", {

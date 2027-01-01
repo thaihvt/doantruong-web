@@ -88,6 +88,8 @@ export async function requireSystemAdmin() {
 }
 
 export const requireAdmin = () => requireUser(Role.ADMIN);
+/** Trang mà quản trị phân hiệu cũng vào được; trang và thao tác phải tự giới hạn theo me.campusId */
+export const requireAnyAdmin = () => requireUser(Role.ADMIN, Role.CAMPUS_ADMIN);
 
 export function hasRole(u: SessionUser | null, ...roles: number[]) {
   return !!u && roles.includes(u.role);

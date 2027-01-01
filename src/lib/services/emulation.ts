@@ -4,6 +4,7 @@ import { db, schema } from "@/db";
 import { Role } from "../constants";
 import { isoWeekday, nowTime, today } from "../dates";
 import type { SessionUser } from "../auth";
+import { classAt } from "../queries";
 
 const { redStarAssignments: rsa, violationRecords: vr, enteringTimes: et } = schema;
 
@@ -43,14 +44,15 @@ export async function redStarClassOn(userId: number, day: string) {
   return (await redStarCanGrade(userId, a.classId, day)) ? a.classId : null;
 }
 
-export async function biggestRankedDate() {
-  const [r] = await db.select({ m: max(vr.date) }).from(vr).where(and(isNotNull(vr.weekId), eq(vr.isActive, true)));
+/** Ngày gần nhất đã xếp hạng, tính riêng từng phân hiệu */
+export async function biggestRankedDate(campusId: number | null) {
+  const [r] = await db.select({ m: max(vr.date) }).from(vr).where(and(isNotNull(vr.weekId), eq(vr.isActive, true), classAt(vr.classId, campusId)));
   return r?.m ?? null;
 }
 
-export async function dateOpenForEntry(day: string) {
+export async function dateOpenForEntry(day: string, campusId: number | null) {
   if (day > today()) return false;
-  const ranked = await biggestRankedDate();
+  const ranked = await biggestRankedDate(campusId);
   return !ranked || day > ranked;
 }
 
@@ -64,11 +66,14 @@ export async function withinEnteringTime(role: number, day: string) {
 /** Trả về null nếu được phép thêm/sửa lỗi cho lớp vào ngày, ngược lại là câu báo lỗi */
 export async function checkCanGrade(user: SessionUser, classId: number, day: string): Promise<string | null> {
   if (day > today()) return "Bạn không thể chấm điểm ngày ở tương lai.";
-  if (user.role === Role.ADMIN) {
-    return (await dateOpenForEntry(day)) ? null : "Điểm thi đua của lớp vào ngày này đã được xếp hạng.";
+  const cls = await db.query.classes.findFirst({ where: eq(schema.classes.id, classId) });
+  if (!cls) return "Lớp không tồn tại.";
+  if (user.campusId && user.campusId !== cls.campusId) return "Lớp này không thuộc phân hiệu bạn phụ trách.";
+  if (user.role === Role.ADMIN || user.role === Role.CAMPUS_ADMIN) {
+    return (await dateOpenForEntry(day, cls.campusId)) ? null : "Điểm thi đua của lớp vào ngày này đã được xếp hạng.";
   }
   if (user.role === Role.SUMMARY_GROUP) {
-    if (!(await dateOpenForEntry(day))) return "Điểm thi đua của lớp vào ngày này đã được xếp hạng.";
+    if (!(await dateOpenForEntry(day, cls.campusId))) return "Điểm thi đua của lớp vào ngày này đã được xếp hạng.";
     if (!(await withinEnteringTime(user.role, day))) return "Đã quá thời gian để thêm/chỉnh sửa lỗi.";
     return null;
   }
@@ -96,10 +101,10 @@ export async function yearIdForDate(day: string) {
 }
 
 /** Các ngày đã có vi phạm nhưng chưa thuộc tuần nào (sau ngày xếp hạng gần nhất) */
-export async function unrankedDates() {
-  const ranked = await biggestRankedDate();
+export async function unrankedDates(campusId: number | null) {
+  const ranked = await biggestRankedDate(campusId);
   const rows = await db.selectDistinct({ d: vr.date }).from(vr)
-    .where(and(sql`${vr.weekId} is null`, eq(vr.isActive, true), ranked ? gt(vr.date, ranked) : undefined))
+    .where(and(sql`${vr.weekId} is null`, eq(vr.isActive, true), classAt(vr.classId, campusId), ranked ? gt(vr.date, ranked) : undefined))
     .orderBy(vr.date);
   return rows.map((r) => r.d);
 }

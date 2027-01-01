@@ -5,8 +5,9 @@ import EditViolationDialog from "@/components/EditViolationDialog";
 import { requireView } from "@/lib/auth";
 import { AutoSubmitSelect, Empty, PageHeader } from "@/components/ui";
 import { addDays, fmtDate, isValidDate, isoWeekday, mondayOf, today } from "@/lib/dates";
-import { DAY_NAMES, Role } from "@/lib/constants";
-import { classList, toInt } from "@/lib/queries";
+import { inScope, isAdminRole } from "@/lib/campus";
+import { DAY_NAMES } from "@/lib/constants";
+import { MAIN_CAMPUS, campusList, classList, toInt } from "@/lib/queries";
 import { violationRows } from "@/lib/violations";
 import { gradesOf } from "@/lib/tenant";
 import { historyText } from "@/lib/history";
@@ -24,9 +25,11 @@ export default async function ViolationsPage(props: PageProps<"/vi-pham">) {
   const classId = toInt(sp.lop);
   const grade = grades.includes(Number(sp.khoi)) ? Number(sp.khoi) : null;
   const giftedId = toInt(sp.he);
-  const [classes, allClasses, allRows] = await Promise.all([classList(), classList(false), violationRows({ from, to, classId })]);
+  const [classes, allClasses, campuses, allRows] = await Promise.all([classList(), classList(false), campusList(), violationRows({ from, to, classId })]);
   // Quản trị viên được sửa vi phạm ngay trên trang này
-  const isAdmin = me?.role === Role.ADMIN;
+  const isAdmin = isAdminRole(me);
+  // Trường có phân hiệu: "" là mọi nơi, "0" là cơ sở chính
+  const place = campuses.length && sp["co-so"] ? toInt(sp["co-so"]) ?? 0 : "";
   const vioOptions = isAdmin
     ? await db.select({ id: schema.violations.id, description: schema.violations.description, subtract: schema.violations.subtractGrade, typeName: schema.violationTypes.name })
       .from(schema.violations).innerJoin(schema.violationTypes, eq(schema.violations.typeId, schema.violationTypes.id))
@@ -36,11 +39,11 @@ export default async function ViolationsPage(props: PageProps<"/vi-pham">) {
   const name = new Map(allClasses.map((c) => [c.id, c.name]));
   // Lọc theo khối và hệ chuyên (web cũ có ở trang "Xem lịch sử vi phạm")
   const info = new Map(allClasses.map((c) => [c.id, c]));
-  const rows = allRows.filter((r) => (!grade || info.get(r.classId)?.grade === grade) && (!giftedId || info.get(r.classId)?.giftedClassId === giftedId));
+  const rows = allRows.filter((r) => (place === "" || (info.get(r.classId)?.campusId ?? 0) === place) && (!grade || info.get(r.classId)?.grade === grade) && (!giftedId || info.get(r.classId)?.giftedClassId === giftedId));
   const gifted = [...new Map(allClasses.map((c) => [c.giftedClassId, c.gifted])).entries()].sort((a, b) => a[1].localeCompare(b[1], "vi"));
   const byDate = new Map<string, typeof rows>();
   for (const r of rows) (byDate.get(r.date) ?? byDate.set(r.date, []).get(r.date)!).push(r);
-  const qs = new URLSearchParams({ tu: from, den: to, ...(classId ? { lop: String(classId) } : {}), ...(grade ? { khoi: String(grade) } : {}), ...(giftedId ? { he: String(giftedId) } : {}) });
+  const qs = new URLSearchParams({ tu: from, den: to, ...(classId ? { lop: String(classId) } : {}), ...(grade ? { khoi: String(grade) } : {}), ...(giftedId ? { he: String(giftedId) } : {}), ...(place !== "" ? { "co-so": String(place) } : {}) });
 
   return (
     <>
@@ -56,6 +59,15 @@ export default async function ViolationsPage(props: PageProps<"/vi-pham">) {
               {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </AutoSubmitSelect>
           </div>
+          {campuses.length > 0 && (
+            <div>
+              <label className="label">Cơ sở</label>
+              <AutoSubmitSelect name="co-so" defaultValue={place} className="input w-48">
+                <option value="">Tất cả</option>
+                {[{ id: 0, name: MAIN_CAMPUS }, ...campuses].map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </AutoSubmitSelect>
+            </div>
+          )}
           <div>
             <label className="label">Khối</label>
             <AutoSubmitSelect name="khoi" defaultValue={grade ?? ""} className="input w-28">
@@ -100,7 +112,7 @@ export default async function ViolationsPage(props: PageProps<"/vi-pham">) {
                           </td>
                           {isAdmin && (
                             <td className="text-right">
-                              {r.weekId ? <span className="text-xs text-slate-400" title="Ngày này đã được xếp hạng tuần">Đã xếp hạng</span>
+                              {!me || !inScope(me, info.get(r.classId)?.campusId ?? null) ? null : r.weekId ? <span className="text-xs text-slate-400" title="Ngày này đã được xếp hạng tuần">Đã xếp hạng</span>
                                 : <EditViolationDialog record={r} title={`${name.get(r.classId)} · ${fmtDate(r.date)}`} groups={vioGroups} />}
                             </td>
                           )}

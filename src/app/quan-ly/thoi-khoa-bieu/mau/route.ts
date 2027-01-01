@@ -9,7 +9,7 @@ import { DAY_NAMES } from "@/lib/constants";
 
 /** Sinh file mẫu TKB với danh sách lớp hiện tại */
 export async function GET(req: NextRequest) {
-  const me = await requireUser(Role.ADMIN, Role.TIMETABLE_MANAGER);
+  const me = await requireUser(Role.ADMIN, Role.CAMPUS_ADMIN, Role.TIMETABLE_MANAGER);
   const campus = await pickCampus(me, req.nextUrl.searchParams.get("campusId")).catch(() => null);
   const classes = (await classList()).filter((c) => c.campusId === (campus?.id ?? null));
   const wb = new ExcelJS.Workbook();
