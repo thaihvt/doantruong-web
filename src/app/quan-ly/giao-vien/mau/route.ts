@@ -1,11 +1,11 @@
 import ExcelJS from "exceljs";
-import { requireAdmin } from "@/lib/auth";
+import { requireAnyAdmin } from "@/lib/auth";
 import { xlsxResponse } from "@/lib/excel";
 import { TEACHER_COLUMNS } from "@/lib/services/teachers";
 
 /** File mẫu danh sách giáo viên. Ví dụ nằm ở sheet riêng để không bị nhập nhầm. */
 export async function GET() {
-  await requireAdmin();
+  await requireAnyAdmin();
   const wb = new ExcelJS.Workbook();
   const widths = [18, 30, 18, 32];
   const table = (name: string) => {

@@ -5,10 +5,10 @@ import { db, schema } from "@/db";
 import ActionForm, { SubmitButton } from "@/components/ActionForm";
 import { PageHeader, RankBadge } from "@/components/ui";
 import { saveRankWeekAction, updateWeekScoresAction } from "@/app/actions/manage";
-import { requireAdmin } from "@/lib/auth";
+import { requireAnyAdmin } from "@/lib/auth";
 import { DAY_NAMES } from "@/lib/constants";
 import { fmtDate, isoWeekday } from "@/lib/dates";
-import { classNameMap, toInt } from "@/lib/queries";
+import { classList, toInt } from "@/lib/queries";
 import { requireSchool } from "@/lib/tenant";
 import { unrankedDates } from "@/lib/services/emulation";
 
@@ -16,14 +16,14 @@ export const metadata = { title: "Xếp hạng tuần" };
 const S = schema;
 
 export default async function WeekAdmin(props: PageProps<"/quan-ly/xep-hang/tuan/[id]">) {
-  await requireAdmin();
+  const me = await requireAnyAdmin();
   const school = await requireSchool();
   const id = toInt((await props.params).id);
   const week = id ? await db.query.weeks.findFirst({ where: eq(S.weeks.id, id) }) : null;
   if (!week) notFound();
   const [rows, names, own, free] = await Promise.all([
     db.select().from(S.rankWeeks).where(eq(S.rankWeeks.weekId, week.id)).orderBy(asc(S.rankWeeks.rank)),
-    classNameMap(),
+    classList(false).then((l) => new Map(l.map((c) => [c.id, c]))),
     db.selectDistinct({ d: S.violationRecords.date }).from(S.violationRecords).where(eq(S.violationRecords.weekId, week.id)),
     unrankedDates(),
   ]);
@@ -48,11 +48,11 @@ export default async function WeekAdmin(props: PageProps<"/quan-ly/xep-hang/tuan
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td><RankBadge rank={r.rank} /></td>
-                    <td className="font-semibold">{names.get(r.classId)}</td>
+                    <td className="font-semibold">{names.get(r.classId)?.name}</td>
                     <td className="text-right tabular-nums">{r.emulationGrade.toFixed(2)}</td>
                     {(["l", "m", "b"] as const).map((k) => (
                       <td key={k}><input name={`${k}_${r.classId}`} defaultValue={k === "l" ? r.learningGrade : k === "m" ? r.movementGrade : r.laborGrade}
-                        className="input-sm w-24" inputMode="decimal" disabled={locked} /></td>
+                        className="input-sm w-24" inputMode="decimal" disabled={locked || (!!me.campusId && names.get(r.classId)?.campusId !== me.campusId)} /></td>
                     ))}
                     <td className="text-right font-bold tabular-nums text-brand-700">{r.totalGrade.toFixed(2)}</td>
                   </tr>
@@ -63,7 +63,7 @@ export default async function WeekAdmin(props: PageProps<"/quan-ly/xep-hang/tuan
           {!locked && <div className="sticky bottom-4 mt-4 flex justify-end"><SubmitButton className="btn-primary shadow-lg">Lưu điểm và xếp hạng lại</SubmitButton></div>}
         </ActionForm>
         <aside className="space-y-6">
-          {!locked && (
+          {!locked && !me.campusId && (
             <div className="card card-pad">
               <h2 className="font-bold">Ngày thuộc tuần</h2>
               <p className="mt-1 text-xs text-slate-500">Thay đổi ngày sẽ tính lại điểm nề nếp (giữ nguyên điểm đã nhập tay).</p>

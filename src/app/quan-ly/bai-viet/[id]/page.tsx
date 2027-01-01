@@ -11,7 +11,7 @@ import { toInt } from "@/lib/queries";
 export const metadata = { title: "Sửa bài viết" };
 
 export default async function EditPost(props: PageProps<"/quan-ly/bai-viet/[id]">) {
-  const me = await requireUser(Role.ADMIN, Role.CLUB_LEADER);
+  const me = await requireUser(Role.ADMIN, Role.CAMPUS_ADMIN, Role.CLUB_LEADER);
   const id = toInt((await props.params).id);
   const post = id ? await db.query.posts.findFirst({ where: eq(schema.posts.id, id) }) : null;
   if (!post) notFound();

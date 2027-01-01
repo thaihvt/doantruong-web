@@ -5,6 +5,7 @@ import ActionForm, { SubmitButton } from "@/components/ActionForm";
 import { AutoSubmitSelect, PageHeader } from "@/components/ui";
 import { addViolationsAction, updateRecordAction } from "@/app/actions/emulation";
 import { requireUser } from "@/lib/auth";
+import { inScope, isAdminRole } from "@/lib/campus";
 import { DAY_NAMES, Role } from "@/lib/constants";
 import { historyText } from "@/lib/history";
 import { fmtDate, isValidDate, isoWeekday, today } from "@/lib/dates";
@@ -14,11 +15,11 @@ import { checkCanGrade, r2, redStarClassOn } from "@/lib/services/emulation";
 export const metadata = { title: "Chấm điểm thi đua" };
 
 export default async function GradingPage(props: PageProps<"/cham-diem">) {
-  const me = await requireUser(Role.ADMIN, Role.RED_STAR, Role.SUMMARY_GROUP);
+  const me = await requireUser(Role.ADMIN, Role.CAMPUS_ADMIN, Role.RED_STAR, Role.SUMMARY_GROUP);
   const sp = await props.searchParams;
   const t = today();
   const date = me.role === Role.RED_STAR ? t : isValidDate(sp.ngay) && sp.ngay <= t ? sp.ngay : t;
-  const classes = await classList();
+  const classes = (await classList()).filter((c) => inScope(me, c.campusId));
   let classId = toInt(sp.lop);
   let assigned: number | null = null;
   if (me.role === Role.RED_STAR) {
@@ -37,7 +38,7 @@ export default async function GradingPage(props: PageProps<"/cham-diem">) {
       .orderBy(asc(schema.violations.typeId)) : Promise.resolve([]),
   ]);
   // Web cũ cho xem khung giờ được phép chấm; hiện cho Sao đỏ / Nhóm tổng hợp biết trước
-  const myTimes = me.role === Role.ADMIN ? [] : await db.select().from(schema.enteringTimes)
+  const myTimes = isAdminRole(me) ? [] : await db.select().from(schema.enteringTimes)
     .where(eq(schema.enteringTimes.role, me.role)).orderBy(asc(schema.enteringTimes.day), asc(schema.enteringTimes.startTime));
   const totalSub = r2(records.reduce((s, x) => s + x.r.quantity * x.subtract, 0));
 

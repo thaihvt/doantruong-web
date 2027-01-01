@@ -7,7 +7,8 @@ import { navFor } from "@/lib/nav";
 import { activeSchools, currentSchool, siteOf } from "@/lib/tenant";
 import { HVT_LOGO, PLATFORM_NAME, ROLE_NAMES, Role, PostStatus, RequestStatus } from "@/lib/constants";
 import { db, schema } from "@/db";
-import { count, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
+import { classAt } from "@/lib/queries";
 
 export async function generateMetadata(): Promise<Metadata> {
   const school = await currentSchool();
@@ -25,6 +26,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   // Chưa có tên miền riêng thì cần lối đổi trường ở chân trang
   const switchable = !!school && (await siteOf()).kind === "other" && (await activeSchools()).length > 1;
   const badges: Record<string, number> = {};
+  if (user?.role === Role.CAMPUS_ADMIN) {
+    const [r] = await db.select({ n: count() }).from(schema.changeRequests)
+      .innerJoin(schema.violationRecords, eq(schema.changeRequests.recordId, schema.violationRecords.id))
+      .where(and(eq(schema.changeRequests.status, RequestStatus.PENDING), classAt(schema.violationRecords.classId, user.campusId)));
+    badges["/yeu-cau"] = r.n;
+  }
   if (user?.role === Role.ADMIN) {
     const [[r], [p]] = await Promise.all([
       db.select({ n: count() }).from(schema.changeRequests).where(eq(schema.changeRequests.status, RequestStatus.PENDING)),

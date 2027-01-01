@@ -1,19 +1,20 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { eq, ne } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
+import { pickCampus } from "@/lib/campus";
 import { PostStatus, Role } from "@/lib/constants";
 import { isValidDate, today } from "@/lib/dates";
-import { toInt } from "@/lib/queries";
+import { classAt, toInt } from "@/lib/queries";
 import { cleanHtml } from "@/lib/sanitize";
 import { ServiceError } from "@/lib/services/emulation";
 import {
   deleteRank, saveRankMonth, saveRankSemester, saveRankWeek, saveRankYear, updateWeekScores,
 } from "@/lib/services/ranking";
 import { generateAssignment, saveAssignment } from "@/lib/services/redstar";
-import { importTimetable } from "@/lib/services/timetable";
+import { importTimetable, inCampus } from "@/lib/services/timetable";
 import type { ActionState } from "@/components/ActionForm";
 
 const S = schema;
@@ -43,21 +44,23 @@ const ids = (fd: FormData, k: string) => fd.getAll(k).map((v) => toInt(v)).filte
 
 /* ================================================================ TKB */
 export const uploadTimetableAction = wrap(async (fd) => {
-  await need(Role.ADMIN, Role.TIMETABLE_MANAGER);
+  const me = await need(Role.ADMIN, Role.CAMPUS_ADMIN, Role.TIMETABLE_MANAGER);
+  const campus = await pickCampus(me, fd.get("campusId"));
   const file = fd.get("file");
   const applyDate = String(fd.get("applyDate") ?? "");
   if (!isValidDate(applyDate)) return { error: "Hãy chọn ngày áp dụng." };
   if (!(file instanceof File) || !file.size) return { error: "Hãy chọn file Excel." };
   if (file.size > 5 * 1024 * 1024) return { error: "File quá lớn (tối đa 5MB)." };
-  const n = await importTimetable(await file.arrayBuffer(), applyDate);
-  return ok(`Đã nhập ${n} tiết học, áp dụng từ ngày ${applyDate.split("-").reverse().join("/")}.`, "/thoi-khoa-bieu", "/quan-ly/thoi-khoa-bieu");
+  const n = await importTimetable(await file.arrayBuffer(), applyDate, campus);
+  return ok(`Đã nhập ${n} tiết học${campus ? ` cho ${campus.name}` : ""}, áp dụng từ ngày ${applyDate.split("-").reverse().join("/")}.`, "/thoi-khoa-bieu", "/quan-ly/thoi-khoa-bieu");
 });
 
 export const deleteTimetableAction = wrap(async (fd) => {
-  await need(Role.ADMIN, Role.TIMETABLE_MANAGER);
+  const me = await need(Role.ADMIN, Role.CAMPUS_ADMIN, Role.TIMETABLE_MANAGER);
+  const campus = await pickCampus(me, fd.get("campusId"));
   const d = String(fd.get("applyDate") ?? "");
   if (!isValidDate(d)) return { error: "Thiếu ngày áp dụng." };
-  await db.delete(S.timetables).where(eq(S.timetables.applyFromDate, d));
+  await db.delete(S.timetables).where(and(inCampus(campus?.id ?? null), eq(S.timetables.applyFromDate, d)));
   return ok("Đã xóa thời khóa biểu.", "/thoi-khoa-bieu", "/quan-ly/thoi-khoa-bieu");
 });
 
@@ -76,7 +79,7 @@ export const saveRankWeekAction = wrap(async (fd) => {
 });
 
 export const updateWeekScoresAction = wrap(async (fd) => {
-  await need(Role.ADMIN);
+  const me = await need(Role.ADMIN, Role.CAMPUS_ADMIN);
   const weekId = toInt(fd.get("weekId"));
   if (!weekId) return { error: "Hãy chọn tuần." };
   const data = new Map<number, [number, number, number]>();
@@ -87,7 +90,7 @@ export const updateWeekScoresAction = wrap(async (fd) => {
     const n = (x: string) => Number(String(fd.get(`${x}_${c}`) ?? "").replace(",", "."));
     data.set(c, [n("l"), n("m"), n("b")]);
   }
-  await updateWeekScores(weekId, data);
+  await updateWeekScores(me, weekId, data);
   return ok("Đã cập nhật điểm và xếp hạng lại.", "/xep-hang", `/quan-ly/xep-hang/tuan/${weekId}`);
 });
 
@@ -130,32 +133,34 @@ export const deleteRankAction = wrap(async (fd) => {
 
 /* ================================================================ PHÂN CÔNG SAO ĐỎ */
 export const generateAssignmentAction = wrap(async (fd) => {
-  await need(Role.ADMIN);
+  const me = await need(Role.ADMIN, Role.CAMPUS_ADMIN);
+  const campus = await pickCampus(me, fd.get("campusId"));
   const fromDate = String(fd.get("fromDate") ?? "");
   if (!isValidDate(fromDate)) return { error: "Hãy lựa chọn ngày." };
   if (fromDate <= today()) return { error: "Không thể thêm phân công có ngày áp dụng nhỏ hơn hoặc bằng ngày hiện tại." };
-  const { pairs, fails } = await generateAssignment(fromDate);
-  await saveAssignment(fromDate, pairs);
+  const { pairs, fails } = await generateAssignment(fromDate, campus);
+  await saveAssignment(fromDate, campus?.id ?? null, pairs);
   return ok(
-    `Đã phân công ${pairs.length} lượt Sao đỏ, áp dụng từ ${fromDate.split("-").reverse().join("/")}.` +
+    `Đã phân công ${pairs.length} lượt Sao đỏ${campus ? ` ở ${campus.name}` : ""}, áp dụng từ ${fromDate.split("-").reverse().join("/")}.` +
       (fails ? ` Có ${fails} vị trí không thỏa hết ràng buộc, hãy kiểm tra lại.` : ""),
     "/phan-cong", "/quan-ly/phan-cong",
   );
 });
 
 export const deleteAssignmentAction = wrap(async (fd) => {
-  await need(Role.ADMIN);
+  const me = await need(Role.ADMIN, Role.CAMPUS_ADMIN);
+  const campus = await pickCampus(me, fd.get("campusId"));
   const fromDate = String(fd.get("fromDate") ?? "");
   if (!isValidDate(fromDate)) return { error: "Hãy lựa chọn ngày." };
   if (fromDate <= today()) return { error: "Không thể xóa phân công có ngày áp dụng nhỏ hơn hoặc bằng ngày hiện tại." };
-  await db.delete(S.redStarAssignments).where(eq(S.redStarAssignments.fromDate, fromDate));
+  await db.delete(S.redStarAssignments).where(and(eq(S.redStarAssignments.fromDate, fromDate), classAt(S.redStarAssignments.classId, campus?.id ?? null)));
   return ok("Đã xóa phân công.", "/phan-cong", "/quan-ly/phan-cong");
 });
 
 
 /* ================================================================ BÀI VIẾT */
 export const savePostAction = wrap(async (fd) => {
-  const me = await need(Role.ADMIN, Role.CLUB_LEADER);
+  const me = await need(Role.ADMIN, Role.CAMPUS_ADMIN, Role.CLUB_LEADER);
   const id = toInt(fd.get("id"));
   const title = String(fd.get("title") ?? "").trim().slice(0, 1000);
   const summary = String(fd.get("summary") ?? "").trim().slice(0, 500);
@@ -209,7 +214,7 @@ export const pinPostAction = wrap(async (fd) => {
 });
 
 export const deletePostAction = wrap(async (fd) => {
-  const me = await need(Role.ADMIN, Role.CLUB_LEADER);
+  const me = await need(Role.ADMIN, Role.CAMPUS_ADMIN, Role.CLUB_LEADER);
   const id = toInt(fd.get("id"));
   if (!id) return { error: "Hãy chọn bài viết." };
   const p = await db.query.posts.findFirst({ where: eq(S.posts.id, id) });

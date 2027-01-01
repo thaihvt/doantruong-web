@@ -1,7 +1,8 @@
 import "server-only";
-import { and, eq, gte, lt, max } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, max, or } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { Role } from "../constants";
+import { campusIs, classAt } from "../queries";
 import { ServiceError } from "./emulation";
 
 const S = schema;
@@ -24,26 +25,34 @@ function rng(seed: number) {
  *  - Không chấm chéo: Sao đỏ lớp A chấm lớp B thì Sao đỏ lớp B không chấm lớp A;
  *  - Hai Sao đỏ chấm cùng một lớp đến từ hai lớp khác nhau.
  * Nếu không thỏa hết, chọn phương án vi phạm ít ràng buộc nhất.
+ * Trường có phân hiệu thì phân công riêng ở từng nơi, vì Sao đỏ không sang nơi khác để chấm được.
  */
-export async function generateAssignment(fromDate: string, seed = Date.now()) {
-  const classes: Cls[] = await db.select({ id: S.classes.id, grade: S.classes.grade }).from(S.classes).where(eq(S.classes.isActive, true));
+export async function generateAssignment(fromDate: string, campus: { id: number; name: string } | null, seed = Date.now()) {
+  const campusId = campus?.id ?? null;
+  const active = and(eq(S.classes.isActive, true), campusIs(S.classes.campusId, campusId));
+  const classes: Cls[] = await db.select({ id: S.classes.id, grade: S.classes.grade }).from(S.classes).where(active);
   const stars: Star[] = (await db.select({
     id: S.users.id, username: S.users.username, fullName: S.users.fullName, classId: S.users.classId, grade: S.classes.grade,
   }).from(S.users).innerJoin(S.classes, eq(S.users.classId, S.classes.id))
-    .where(and(eq(S.users.role, Role.RED_STAR), eq(S.users.isActive, true), eq(S.classes.isActive, true)))) as Star[];
-
+    .where(and(eq(S.users.role, Role.RED_STAR), eq(S.users.isActive, true), active))) as Star[];
+  const where = campus ? ` ở ${campus.name}` : "";
+  if (!classes.length) throw new ServiceError(`Chưa có lớp nào đang hoạt động${where}.`);
   if (stars.length < classes.length * 2) {
-    throw new ServiceError(`Số lượng Sao đỏ (${stars.length}) không đủ để phân công cho ${classes.length} lớp (cần ${classes.length * 2}).`);
+    throw new ServiceError(`Số lượng Sao đỏ${where} (${stars.length}) không đủ để phân công cho ${classes.length} lớp (cần ${classes.length * 2}).`);
   }
 
   const [{ prev }] = await db.select({ prev: max(S.redStarAssignments.fromDate) }).from(S.redStarAssignments)
-    .where(lt(S.redStarAssignments.fromDate, fromDate));
+    .where(and(lt(S.redStarAssignments.fromDate, fromDate), classAt(S.redStarAssignments.classId, campusId)));
   const prevPairs = new Set<string>();
   if (prev) {
     for (const a of await db.select().from(S.redStarAssignments).where(eq(S.redStarAssignments.fromDate, prev))) {
       prevPairs.add(`${a.redStarId}:${a.classId}`);
     }
   }
+  return assign(classes, stars, prevPairs, seed);
+}
+
+function assign(classes: Cls[], stars: Star[], prevPairs: Set<string>, seed: number) {
   const allowed = (s: Star, c: Cls) => s.grade !== c.grade && !prevPairs.has(`${s.id}:${c.id}`);
   const rand = rng(seed);
   const shuffle = <T,>(a: T[]) => {
@@ -92,9 +101,13 @@ export async function generateAssignment(fromDate: string, seed = Date.now()) {
   return { fails: best.fails, pairs: best.pairs.map(([s, c]) => ({ redStarId: s.id, classId: c.id })) };
 }
 
-export async function saveAssignment(fromDate: string, pairs: { redStarId: number; classId: number }[]) {
+export async function saveAssignment(fromDate: string, campusId: number | null, pairs: { redStarId: number; classId: number }[]) {
   await db.transaction(async (tx) => {
-    await tx.delete(S.redStarAssignments).where(gte(S.redStarAssignments.fromDate, fromDate));
+    await tx.delete(S.redStarAssignments).where(and(gte(S.redStarAssignments.fromDate, fromDate), or(
+      classAt(S.redStarAssignments.classId, campusId),
+      // Sao đỏ vừa chuyển lớp từ nơi khác tới có thể còn phân công cũ ở nơi đó
+      pairs.length ? inArray(S.redStarAssignments.redStarId, pairs.map((p) => p.redStarId)) : undefined,
+    )));
     if (pairs.length) await tx.insert(S.redStarAssignments).values(pairs.map((p) => ({ ...p, fromDate })));
   });
 }

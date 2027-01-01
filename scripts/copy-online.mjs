@@ -117,9 +117,9 @@ try {
   const { rows: schools } = await dst.query("SELECT id FROM schools ORDER BY id");
   if (schools.length !== 1) throw new Error(`Máy này đang có ${schools.length} trường. Chỉ chép được khi có đúng một trường, để không xóa nhầm dữ liệu trường khác.`);
   await dst.query("SELECT set_config('app.school_id', $1, true)", [String(schools[0].id)]);
-  // Bảng của nền tảng và cột school_id chỉ có ở bản nhiều trường
-  for (const t of ["schools", "platform_admins"]) to.delete(t);
-  for (const [t, cols] of to) to.set(t, cols.filter((c) => c !== "school_id"));
+  // Bảng của nền tảng và cột school_id, campus_id chỉ có ở bản nhiều trường
+  for (const t of ["schools", "platform_admins", "campuses"]) to.delete(t);
+  for (const [t, cols] of to) to.set(t, cols.filter((c) => c !== "school_id" && c !== "campus_id"));
   if (JSON.stringify([...from]) !== JSON.stringify([...to])) throw new Error("Cấu trúc bảng ở hai CSDL khác nhau. Cập nhật mã nguồn và chạy migrate.mjs cho cả hai.");
   const tables = await insertOrder(dst, [...to.keys()]);
 

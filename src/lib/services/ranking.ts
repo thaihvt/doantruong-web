@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray, isNull, ne, notInArray, sum } from "drizzle-orm";
 import { db, schema, type Tx } from "@/db";
 import { RequestStatus } from "../constants";
+import type { SessionUser } from "../auth";
 import { fmtDate, today } from "../dates";
 import { requireSchool } from "../tenant";
 import { addHistory, r2, ServiceError } from "./emulation";
@@ -93,16 +94,19 @@ export async function saveRankWeek(opts: { yearId: number; weekNo: number; dates
   });
 }
 
-export async function updateWeekScores(weekId: number, data: Map<number, [number, number, number]>) {
+export async function updateWeekScores(me: SessionUser, weekId: number, data: Map<number, [number, number, number]>) {
   const { maxLearning, maxMovement, maxLabor } = await requireSchool();
   return db.transaction(async (tx) => {
     const w = await tx.query.weeks.findFirst({ where: eq(S.weeks.id, weekId) });
     if (!w) throw new ServiceError("Tuần không tồn tại.");
     if (w.monthId) throw new ServiceError("Bạn không thể sửa tuần đã được xếp hạng ở tháng.");
     const rows = await tx.select().from(S.rankWeeks).where(eq(S.rankWeeks.weekId, weekId));
+    // Xếp hạng chung cả trường, nhưng quản trị phân hiệu chỉ nhập điểm cho lớp của nơi mình
+    const mine = me.campusId ? new Set((await tx.select({ id: S.classes.id }).from(S.classes).where(eq(S.classes.campusId, me.campusId))).map((c) => c.id)) : null;
     for (const r of rows) {
       const v = data.get(r.classId);
       if (!v) continue;
+      if (mine && !mine.has(r.classId)) throw new ServiceError("Bạn chỉ nhập được điểm cho lớp thuộc phân hiệu của mình.");
       const [l, m, b] = v;
       if (!(l >= 0 && l <= maxLearning)) throw new ServiceError(`Điểm học tập phải từ 0 đến ${maxLearning}.`);
       if (!(m >= 0 && m <= maxMovement)) throw new ServiceError(`Điểm phong trào phải từ 0 đến ${maxMovement}.`);

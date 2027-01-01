@@ -4,7 +4,7 @@ import { db, schema } from "@/db";
 import ActionForm, { InlineAction, SubmitButton } from "@/components/ActionForm";
 import { Empty, PageHeader } from "@/components/ui";
 import { importTeachersAction, saveTeacherAction, toggleTeacherAction } from "@/app/actions/admin";
-import { requireAdmin } from "@/lib/auth";
+import { requireAnyAdmin } from "@/lib/auth";
 
 export const metadata = { title: "Quản lý giáo viên" };
 
@@ -23,7 +23,7 @@ function TeacherFields({ t }: { t?: typeof schema.teachers.$inferSelect }) {
 }
 
 export default async function TeachersPage(props: PageProps<"/quan-ly/giao-vien">) {
-  await requireAdmin();
+  await requireAnyAdmin();
   const q = String((await props.searchParams).q ?? "").trim().slice(0, 50);
   const teachers = await db.select().from(schema.teachers)
     .where(q ? or(ilike(schema.teachers.identifier, `%${q}%`), ilike(schema.teachers.fullName, `%${q}%`)) : undefined)

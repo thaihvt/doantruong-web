@@ -1,24 +1,29 @@
 import { and, asc, desc, eq, lte, max } from "drizzle-orm";
+import { viewCampus } from "@/lib/campus";
+import CampusTabs from "@/components/CampusTabs";
 import { db, schema } from "@/db";
 import { Download } from "lucide-react";
 import { AutoSubmitSelect, Empty, PageHeader } from "@/components/ui";
 import { fmtDate, isValidDate, today } from "@/lib/dates";
-import { classNameMap, groupByGrade, classList, toInt } from "@/lib/queries";
+import { campusList, classAt, classNameMap, groupByGrade, classList, toInt } from "@/lib/queries";
 import { requireView } from "@/lib/auth";
 
 export const metadata = { title: "Phân công trực tuần" };
 
 export default async function AssignmentPage(props: PageProps<"/phan-cong">) {
-  await requireView("/phan-cong", true);
+  const { user } = await requireView("/phan-cong", true);
   const sp = await props.searchParams;
   const S = schema;
-  const dates = (await db.selectDistinct({ d: S.redStarAssignments.fromDate }).from(S.redStarAssignments).orderBy(desc(S.redStarAssignments.fromDate))).map((r) => r.d);
-  const [{ cur }] = await db.select({ cur: max(S.redStarAssignments.fromDate) }).from(S.redStarAssignments).where(lte(S.redStarAssignments.fromDate, today()));
+  const campuses = await campusList();
+  const campusId = viewCampus(sp["co-so"], campuses, user);
+  const here = classAt(S.redStarAssignments.classId, campusId);
+  const dates = (await db.selectDistinct({ d: S.redStarAssignments.fromDate }).from(S.redStarAssignments).where(here).orderBy(desc(S.redStarAssignments.fromDate))).map((r) => r.d);
+  const [{ cur }] = await db.select({ cur: max(S.redStarAssignments.fromDate) }).from(S.redStarAssignments).where(and(here, lte(S.redStarAssignments.fromDate, today())));
   const date = isValidDate(sp.ngay) && dates.includes(sp.ngay) ? sp.ngay : cur ?? dates[0];
-  const [names, classes] = await Promise.all([classNameMap(), classList()]);
+  const [names, classes] = await Promise.all([classNameMap(), classList().then((l) => l.filter((c) => c.campusId === campusId))]);
   const rows = date ? await db.select({ classId: S.redStarAssignments.classId, starClass: S.users.classId, username: S.users.username, fullName: S.users.fullName })
     .from(S.redStarAssignments).innerJoin(S.users, eq(S.redStarAssignments.redStarId, S.users.id))
-    .where(and(eq(S.redStarAssignments.fromDate, date))).orderBy(asc(S.users.username)) : [];
+    .where(and(here, eq(S.redStarAssignments.fromDate, date))).orderBy(asc(S.users.username)) : [];
   // Lọc theo lớp được chấm và tên Sao đỏ (như web cũ)
   const classId = toInt(sp.lop);
   const star = String(sp.saodo ?? "").trim().toLowerCase().slice(0, 50);
@@ -32,11 +37,13 @@ export default async function AssignmentPage(props: PageProps<"/phan-cong">) {
   return (
     <>
       <PageHeader title="Phân công trực tuần" sub={date ? `Áp dụng từ ngày ${fmtDate(date)}` : "Chưa có phân công"}>
-        {date && <a href={`/phan-cong/xuat?ngay=${date}`} className="btn-outline"><Download className="h-4 w-4" />Tải Excel</a>}
+        {date && <a href={`/phan-cong/xuat?ngay=${date}${campusId ? `&co-so=${campusId}` : ""}`} className="btn-outline"><Download className="h-4 w-4" />Tải Excel</a>}
       </PageHeader>
       <div className="container-x py-8">
+        <CampusTabs path="/phan-cong" campuses={campuses} value={campusId} />
         {dates.length > 0 && (
           <form className="card card-pad mb-6 flex flex-wrap items-end gap-4">
+            {campuses.length > 0 && <input type="hidden" name="co-so" value={campusId ?? 0} />}
             <div>
               <label className="label">Áp dụng từ ngày</label>
               <AutoSubmitSelect name="ngay" defaultValue={date} className="input w-48">

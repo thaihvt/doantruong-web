@@ -2,37 +2,45 @@ import { and, asc, count, eq, ilike, or } from "drizzle-orm";
 import Link from "next/link";
 import { db, schema } from "@/db";
 import ActionForm, { InlineAction, SubmitButton } from "@/components/ActionForm";
+import CampusSelect from "@/components/CampusSelect";
 import { AutoSubmitSelect, Empty, PageHeader } from "@/components/ui";
 import { createAccountAction, resetPasswordAction, toggleAccountAction, updateAccountAction } from "@/app/actions/admin";
-import { requireAdmin } from "@/lib/auth";
-import { ROLE_NAMES } from "@/lib/constants";
-import { classList, toInt } from "@/lib/queries";
+import { requireAnyAdmin } from "@/lib/auth";
+import { CAMPUS_STAFF, accountsOf } from "@/lib/campus";
+import { ROLE_NAMES, Role } from "@/lib/constants";
+import { campusList, classList, toInt } from "@/lib/queries";
 
 export const metadata = { title: "Quản lý tài khoản" };
 const S = schema;
 const PAGE = 30;
+const campusField = { label: "Nơi phụ trách (Quản trị phân hiệu, Quản lý thời khóa biểu, Nhóm tổng hợp điểm)", none: "Cả trường" };
 
 export default async function AccountsPage(props: PageProps<"/quan-ly/tai-khoan">) {
-  const me = await requireAdmin();
+  const me = await requireAnyAdmin();
   const sp = await props.searchParams;
   const q = String(sp.q ?? "").trim().slice(0, 50);
   const role = toInt(sp.role);
   const page = Math.max(1, Number(sp.trang) || 1);
-  const classes = await classList();
+  const [allClasses, allCampuses] = await Promise.all([classList(), campusList()]);
+  const mine = allCampuses.find((c) => c.id === me.campusId); // quản trị phân hiệu chỉ thấy tài khoản của nơi mình
+  const campuses = mine ? [] : allCampuses;
+  const classes = mine ? allClasses.filter((c) => c.campusId === mine.id) : allClasses;
   const name = new Map(classes.map((c) => [c.id, c.name]));
-  const where = and(role ? eq(S.users.role, role) : undefined,
+  const where = and(accountsOf(me), role ? eq(S.users.role, role) : undefined,
     q ? or(ilike(S.users.username, `%${q}%`), ilike(S.users.fullName, `%${q}%`)) : undefined);
   const [users, [{ n }]] = await Promise.all([
     db.select().from(S.users).where(where).orderBy(asc(S.users.role), asc(S.users.username)).limit(PAGE).offset((page - 1) * PAGE),
     db.select({ n: count() }).from(S.users).where(where),
   ]);
   const pages = Math.ceil(n / PAGE);
-  const roleOptions = Object.entries(ROLE_NAMES).map(([id, label]) => <option key={id} value={id}>{label}</option>);
+  const roleOptions = Object.entries(ROLE_NAMES)
+    .filter(([id]) => (mine ? CAMPUS_STAFF.includes(Number(id)) : campuses.length > 0 || Number(id) !== Role.CAMPUS_ADMIN))
+    .map(([id, label]) => <option key={id} value={id}>{label}</option>);
   const classOptions = classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>);
 
   return (
     <>
-      <PageHeader title="Quản lý tài khoản" sub={`${n} tài khoản`} />
+      <PageHeader title={mine ? `Tài khoản ở ${mine.name}` : "Quản lý tài khoản"} sub={`${n} tài khoản`} />
       <div className="container-x grid gap-6 py-8 xl:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-4">
           <form className="card card-pad flex flex-wrap items-end gap-3">
@@ -49,7 +57,7 @@ export default async function AccountsPage(props: PageProps<"/quan-ly/tai-khoan"
                   {users.map((u) => (
                     <tr key={u.id}>
                       <td><div className="font-semibold">{u.username}</div><div className="text-xs text-slate-500">{u.fullName}{u.phone && ` · ${u.phone}`}</div></td>
-                      <td className="whitespace-nowrap">{ROLE_NAMES[u.role]}</td>
+                      <td className="whitespace-nowrap">{ROLE_NAMES[u.role]}{u.campusId && !mine && <div className="text-xs text-slate-500">{campuses.find((c) => c.id === u.campusId)?.name}</div>}</td>
                       <td>{u.classId ? name.get(u.classId) ?? "—" : "—"}</td>
                       <td>{u.isActive ? <span className="badge-green">Hoạt động</span> : <span className="badge-red">Đã khóa</span>}</td>
                       <td className="text-right">
@@ -65,6 +73,7 @@ export default async function AccountsPage(props: PageProps<"/quan-ly/tai-khoan"
                               </div>
                               <div><label className="label">Chức vụ</label><select name="role" defaultValue={u.role} className="input-sm">{roleOptions}</select></div>
                               <div><label className="label">Lớp</label><select name="classId" defaultValue={u.classId ?? ""} className="input-sm"><option value="">— Không —</option>{classOptions}</select></div>
+                              <CampusSelect campuses={campuses} value={u.campusId} {...campusField} className="input-sm" />
                               <SubmitButton className="btn-primary btn-sm w-full">Lưu</SubmitButton>
                             </ActionForm>
                             <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
@@ -100,6 +109,7 @@ export default async function AccountsPage(props: PageProps<"/quan-ly/tai-khoan"
             <ActionForm action={createAccountAction} className="mt-4 space-y-3" resetOnSuccess>
               <div><label className="label">Chức vụ</label><select name="role" className="input" required defaultValue="">{[<option key="" value="" disabled>— Chọn —</option>, ...roleOptions]}</select></div>
               <div><label className="label">Lớp (bắt buộc với Sao đỏ, Lớp trưởng)</label><select name="classId" className="input" defaultValue=""><option value="">— Không —</option>{classOptions}</select></div>
+              <CampusSelect campuses={campuses} {...campusField} />
               <div><label className="label">Tên đăng nhập</label><input name="username" className="input" placeholder="Tự sinh" /></div>
               <div><label className="label">Mật khẩu</label><input name="password" className="input" placeholder="Tự sinh" /></div>
               <div><label className="label">Họ tên</label><input name="fullName" className="input" /></div>

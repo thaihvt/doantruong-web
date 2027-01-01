@@ -64,7 +64,10 @@ export async function withinEnteringTime(role: number, day: string) {
 /** Trả về null nếu được phép thêm/sửa lỗi cho lớp vào ngày, ngược lại là câu báo lỗi */
 export async function checkCanGrade(user: SessionUser, classId: number, day: string): Promise<string | null> {
   if (day > today()) return "Bạn không thể chấm điểm ngày ở tương lai.";
-  if (user.role === Role.ADMIN) {
+  const cls = await db.query.classes.findFirst({ where: eq(schema.classes.id, classId) });
+  if (!cls) return "Lớp không tồn tại.";
+  if (user.campusId && user.campusId !== cls.campusId) return "Lớp này không thuộc phân hiệu bạn phụ trách.";
+  if (user.role === Role.ADMIN || user.role === Role.CAMPUS_ADMIN) {
     return (await dateOpenForEntry(day)) ? null : "Điểm thi đua của lớp vào ngày này đã được xếp hạng.";
   }
   if (user.role === Role.SUMMARY_GROUP) {

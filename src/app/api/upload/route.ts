@@ -13,7 +13,7 @@ const MAX = (USE_BLOB ? 4 : 8) * 1024 * 1024;
 export async function POST(req: Request) {
   const me = await getCurrentUser();
   // Quản trị hệ thống tải logo, ảnh khi thêm hoặc sửa một trường
-  const folder = me && (me.role === Role.ADMIN || me.role === Role.CLUB_LEADER) ? `truong-${me.schoolId}` : (await getSystemAdmin()) ? "he-thong" : null;
+  const folder = me && ([Role.ADMIN, Role.CAMPUS_ADMIN, Role.CLUB_LEADER] as number[]).includes(me.role) ? `truong-${me.schoolId}` : (await getSystemAdmin()) ? "he-thong" : null;
   if (!folder) return Response.json({ error: "Không có quyền." }, { status: 403 });
   const fd = await req.formData();
   const file = fd.get("file");

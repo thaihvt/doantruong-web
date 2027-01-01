@@ -1,9 +1,9 @@
 import type { NextRequest } from "next/server";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { simpleSheet, xlsxResponse } from "@/lib/excel";
 import { fmtDate, isValidDate } from "@/lib/dates";
-import { classList, classNameMap } from "@/lib/queries";
+import { classAt, classList, classNameMap, toInt } from "@/lib/queries";
 import { requireView } from "@/lib/auth";
 
 /** Tải phân công trực tuần ra Excel (như nút "Tải xuống" của web cũ) */
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const [classes, names] = await Promise.all([classList(false), classNameMap()]);
   const rows = await db.select({ classId: S.redStarAssignments.classId, starClass: S.users.classId, username: S.users.username })
     .from(S.redStarAssignments).innerJoin(S.users, eq(S.redStarAssignments.redStarId, S.users.id))
-    .where(eq(S.redStarAssignments.fromDate, date)).orderBy(asc(S.users.username));
+    .where(and(eq(S.redStarAssignments.fromDate, date), classAt(S.redStarAssignments.classId, toInt(req.nextUrl.searchParams.get("co-so"))))).orderBy(asc(S.users.username));
   const byClass = new Map<number, string[]>();
   for (const r of rows) (byClass.get(r.classId) ?? byClass.set(r.classId, []).get(r.classId)!)
     .push(`${r.username}${r.starClass ? ` (${names.get(r.starClass)})` : ""}`);

@@ -5,7 +5,7 @@ import { Role } from "../constants";
 
 const PREFIX: Record<number, string> = {
   [Role.ADMIN]: "admin", [Role.TIMETABLE_MANAGER]: "tkb", [Role.RED_STAR]: "saodo", [Role.MONITOR]: "loptruong",
-  [Role.SUMMARY_GROUP]: "tonghop", [Role.CLUB_LEADER]: "clb",
+  [Role.SUMMARY_GROUP]: "tonghop", [Role.CLUB_LEADER]: "clb", [Role.CAMPUS_ADMIN]: "quantriph",
 };
 
 export function stripAccents(s: string) {

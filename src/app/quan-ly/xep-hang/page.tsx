@@ -5,7 +5,7 @@ import ActionForm, { InlineAction, SubmitButton } from "@/components/ActionForm"
 import { PageHeader } from "@/components/ui";
 import { SchoolYearPicker } from "@/components/SchoolYearPicker";
 import { deleteRankAction, saveRankMonthAction, saveRankSemesterAction, saveRankWeekAction, saveRankYearAction } from "@/app/actions/manage";
-import { requireAdmin } from "@/lib/auth";
+import { requireAnyAdmin } from "@/lib/auth";
 import { DAY_NAMES } from "@/lib/constants";
 import { fmtDate, isoWeekday, today } from "@/lib/dates";
 import { toInt, yearList } from "@/lib/queries";
@@ -30,7 +30,7 @@ const Check = ({ name, value, label, checked }: { name: string; value: string | 
 );
 
 export default async function RankAdmin(props: PageProps<"/quan-ly/xep-hang">) {
-  await requireAdmin();
+  const me = await requireAnyAdmin();
   const sp = await props.searchParams;
   const years = await yearList();
   const t = today();
@@ -46,6 +46,24 @@ export default async function RankAdmin(props: PageProps<"/quan-ly/xep-hang">) {
     db.select({ mm: max(S.months.month) }).from(S.months).where(eq(S.months.yearId, year.id)),
     db.select({ ms: max(S.semesters.semester) }).from(S.semesters).where(eq(S.semesters.yearId, year.id)),
   ]);
+  if (me.campusId) return (
+    <>
+      <PageHeader title="Nhập điểm xếp hạng tuần" sub="Xếp hạng tính chung cả trường và do quản trị viên của trường tạo. Chọn tuần để nhập điểm học tập, phong trào, lao động cho lớp của phân hiệu bạn.">
+        <form><SchoolYearPicker years={years} value={year.id} /></form>
+      </PageHeader>
+      <div className="container-x py-8">
+        {weeks.length ? (
+          <div className="flex flex-wrap gap-2">
+            {[...weeks].reverse().map((w) => (
+              <Link key={w.id} href={`/quan-ly/xep-hang/tuan/${w.id}`} className="card px-4 py-3 font-semibold hover:text-brand-700">
+                Tuần {w.week}{w.monthId && <span className="ml-2 text-xs font-normal text-slate-400">đã vào tháng</span>}
+              </Link>
+            ))}
+          </div>
+        ) : <p className="text-slate-500">Chưa có tuần nào được xếp hạng trong năm học này.</p>}
+      </div>
+    </>
+  );
   const yearDates = dates.filter((d) => d >= year.fromDate && d <= year.toDate);
   const del = (level: string, id: number) => <InlineAction action={deleteRankAction} fields={{ level, id }} className="text-xs text-red-600 hover:underline" confirm="Xóa xếp hạng này?">Xóa</InlineAction>;
 
